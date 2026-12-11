@@ -6,6 +6,20 @@ with its pLDDT and PAE. Then reveal the hidden ground truth and see whether the 
 
 **Live page:** https://pellarin.github.io/lattice-alphafold/
 
+![Workflow of the lattice AlphaFold](docs/workflow.svg)
+
+*How it fits together, shown for the sequence BBAABABABBAA.*
+- **Top row:** the hidden universe. Its physics, the exact energy spectrum of one sequence, and example folds from the dataset.
+- **Middle row:** training. An MSA, the pair representation as a contact map (predicted above the diagonal, native below),
+  the four structure-module layers converging on the fold, and the loss curves.
+- **Bottom row:** the playground.
+  - The split of all 4,096 sequences.
+  - How accuracy grows with MSA depth on the test set.
+  - The prediction with its pLDDT and PAE.
+  - The comparison with the hidden native fold.
+
+  BBAABABABBAA is a training sequence, so its near-perfect prediction is an illustration, not a test.
+
 ## The toy universe
 
 - **Proteins** are chains of 12 residues on a 2D square lattice, each residue A or B (4,096 possible sequences).
