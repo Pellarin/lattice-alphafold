@@ -16,12 +16,14 @@ is a sum of three terms:</p>
 ones red.</li>
 <li><b>Bending.</b> Each inner residue pays τ(c<sub>i</sub><sup>(5)</sup>, turn) for going straight, turning left or turning right,
 depending on its five-residue context. Left and right have different costs, so the physics is <em>chiral</em>: a fold and its mirror
-image usually have different energies.</li>
+image usually have different energies. The bending strength was doubled (from 0.4 to 0.8, against 1.5 for contacts) to make the
+universe more chiral: a protein's mirror image now lies a median 3.2 energy units above its native fold, against 1.25 before, and the
+network's mirror-image errors fell from 11% to 2.4% of the unknown group.</li>
 <li><b>Burial.</b> Each residue pays κ(c<sub>i</sub>, n<sub>i</sub>) depending on its context and on how many contacts n<sub>i</sub>
 (0 to 3) it makes, a crude solvation term.</li>
 </ul>
 <p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
-energy −6.68: contacts −5.03, bending −0.62, burial −1.03.</p>
+energy −7.30: contacts −5.03, bending −1.24, burial −1.03.</p>
 <p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
 <nav class="pn"><a href="sequence.html">← Sequence</a><a href="exact-folding.html">Exact folding →</a></nav>
 </main></body></html>

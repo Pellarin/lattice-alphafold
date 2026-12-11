@@ -8,9 +8,9 @@
 <div class="fig"><svg viewBox="39 604 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
 <p>In the playground you can type any 12-letter sequence of A and B, all 4,096 of them, not only the proteins. The page tells you
 which group the sequence belongs to.</p>
-<p>The bar shows how the 4,096 sequences divide: 2,492 have no stable fold (gap below 0.3); 642 proteins have a known structure
-(577 trained on, 65 held out); 481 are in the homology group and 481 in the unknown group, neither ever trained on. The example
-sequence is one of the 65 held-out known structures. A training sequence is easy for the network by construction; the homology and
+<p>The bar shows how the 4,096 sequences divide: 2,118 have no stable fold (gap below 0.3); 791 proteins have a known structure
+(711 trained on, 80 held out); 593 are in the homology group and 594 in the unknown group, neither ever trained on. The example
+sequence is in the homology group: its structure was never used in training. A training sequence is easy for the network by construction; the homology and
 unknown groups are the honest check.</p>
 <p>Non-proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
 truth shows how a structure predictor behaves outside the space it was trained on.</p>

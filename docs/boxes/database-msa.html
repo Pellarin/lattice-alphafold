@@ -10,9 +10,9 @@
 energy units of the query's ground-state fold, the same rule used to build the training alignments, sorted by that margin. The
 32 closest are kept, and a slider chooses how many rows the network reads. You can also run with the query alone, or type your own
 alignment.</p>
-<p>The plot shows why depth matters, measured on the unknown group: with 1 row the network gets the exact fold for 28% of the
-proteins, with 16 rows for 70% (71% with 32). The true lDDT rises from 0.87 to 0.98 over the same range.</p>
-<p>The confidence does not follow: the mean pLDDT stays between 0.92 and 0.94 whatever the depth. The network was trained with
+<p>The plot shows why depth matters, measured on the unknown group: with 1 row the network gets the exact fold for 22% of the
+proteins, with 16 rows for 84% (86% with 32). The true lDDT rises from 0.85 to 0.98 over the same range.</p>
+<p>The confidence does not follow: the mean pLDDT stays between 0.91 and 0.94 whatever the depth. The network was trained with
 random depths between 1 and 16 so that its confidence would fall when the alignment is shallow, but the longer training made both
 confidence heads overconfident, a known risk when a network fits its training set closely. With one MSA row, treat a high pLDDT with
 suspicion.</p>

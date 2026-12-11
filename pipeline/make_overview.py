@@ -29,35 +29,37 @@ is a sum of three terms:</p>
 ones red.</li>
 <li><b>Bending.</b> Each inner residue pays τ(c<sub>i</sub><sup>(5)</sup>, turn) for going straight, turning left or turning right,
 depending on its five-residue context. Left and right have different costs, so the physics is <em>chiral</em>: a fold and its mirror
-image usually have different energies.</li>
+image usually have different energies. The bending strength was doubled (from 0.4 to 0.8, against 1.5 for contacts) to make the
+universe more chiral: a protein's mirror image now lies a median 3.2 energy units above its native fold, against 1.25 before, and the
+network's mirror-image errors fell from 11% to 2.4% of the unknown group.</li>
 <li><b>Burial.</b> Each residue pays κ(c<sub>i</sub>, n<sub>i</sub>) depending on its context and on how many contacts n<sub>i</sub>
 (0 to 3) it makes, a crude solvation term.</li>
 </ul>
 <p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
-energy −6.68: contacts −5.03, bending −0.62, burial −1.03.</p>
+energy −7.30: contacts −5.03, bending −1.24, burial −1.03.</p>
 '''),
 ('exact-folding', 'Exact folding', 'Universe', 381, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
 <p>On a 2D square lattice a chain of 12 residues has exactly <b>30,073 self-avoiding conformations</b>, once the first bond is fixed
 along +x so that rotations are not counted twice. (Mirror images are counted separately, because the bending term tells them apart.)
 All of them are enumerated, and every sequence is scored in every conformation.</p>
 <p>The histogram is the energy spectrum of the example sequence: how many of the 30,073 conformations fall at each energy. The native
-fold (blue) is the single lowest point at −6.68; the second-best conformation (orange) lies 0.85 above it. That difference is the
+fold (blue) is the single lowest point at −7.30; the second-best conformation (orange) lies 0.94 above it. That difference is the
 <b>energy gap</b>.</p>
 <p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
 as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
 '''),
 ('dataset', 'Dataset', 'Universe', 522, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
-<p>Of the 4,096 sequences, <b>1,604 are proteins</b> (gap ≥ 0.3). They adopt <b>755 different folds</b>: most folds are reached by
-only one or a few sequences, a handful by many (the most designable fold by 17). The four examples show folds with their sequence and
+<p>Of the 4,096 sequences, <b>1,978 are proteins</b> (gap ≥ 0.3). They adopt <b>1,090 different folds</b>: most folds are reached by
+only one or a few sequences, a handful by many (the most designable fold by 16). The four examples show folds with their sequence and
 energy gap; the ringed bead is residue 1.</p>
 <p>The proteins are split to mimic what we really know, using sequences only:</p>
 <ul>
-<li><b>Known structures, 40%</b> (642): a random sample of proteins. 577 are used for training and 65, from separate folds, are held
+<li><b>Known structures, 40%</b> (791): a random sample of proteins. 711 are used for training and 80, from separate folds, are held
 out to choose the training checkpoint.</li>
-<li><b>Homology group, 30%</b> (481): the proteins whose sequence search (their MSA) finds the closest proteins of known structure. Copying the
-structure of that closest known hit gives the right fold only 47% of the time: in this universe sequence similarity is a weak
+<li><b>Homology group, 30%</b> (593): the proteins whose sequence search (their MSA) finds the closest proteins of known structure. Copying the
+structure of that closest known hit gives the right fold only 37% of the time: in this universe sequence similarity is a weak
 guide to fold.</li>
-<li><b>Unknown group, 30%</b> (481): the rest, sequence only; their search finds no close protein of known structure, or none at all. A third of them happen to share a fold with a training protein; the
+<li><b>Unknown group, 30%</b> (594): the rest, sequence only; their search finds no close protein of known structure, or none at all. 28% of them happen to share a fold with a training protein; the
 others have folds the network never saw.</li>
 </ul>
 <p>The true structures of the 60% are never used to build anything; they only score the predictions. For each protein the dataset
@@ -104,7 +106,7 @@ representation (taken from MSA row 1), the pair representation, and the distance
 local frame. Because the geometric part is computed in local frames, the result does not change if the whole molecule is rotated or
 moved. Each residue then predicts a small rotation and shift, applied in its own frame.</p>
 <p>The four panels are the example after layers 1 to 4 of the first pass, superposed on the native fold, with the RMSD to the native
-falling from 0.53 to about 0.2 lattice units. The whole network is then run again with its own output fed back (<b>recycling</b>,
+falling from 0.52 to 0.07 lattice units. The whole network is then run again with its own output fed back (<b>recycling</b>,
 up to 3 times), which brings the final RMSD of the example to 0.04.</p>
 <p>Frames are only rotated, never reflected, so the network cannot settle for the mirror image of the right fold, which matters
 because the hidden physics is chiral.</p>
@@ -122,10 +124,10 @@ penalises mirror images. It is applied after every structure-module layer and, w
 <p>Total loss = 0.5 FAPE(all layers) + 0.5 FAPE(last layer) + 0.3 distogram + 0.2 pLDDT + 0.2 PAE. The two confidence heads read
 <em>detached</em> representations: they learn to judge the structure without being able to change it.</p>
 <h2>The training recipe</h2>
-<p>The network learns from only 577 known structures, so how it is trained matters more than how much data it gets. Each batch of 16
+<p>The network learns from only 711 known structures, so how it is trained matters more than how much data it gets. Each batch of 16
 picks folds evenly and then a member, so that large families do not dominate; the MSA depth is drawn between 1 and 16 rows; training
 runs for 6,000 steps (AdamW, peak learning rate 2×10⁻³ with a one-cycle schedule, weight decay 10⁻², 0 to 2 random recycles per
-step), and the checkpoint that scores best on the 65 held-out known structures is kept (here step 4,500). The curves show the FAPE
+step), and the checkpoint that scores best on the 80 held-out known structures is kept (here step 4,000). The curves show the FAPE
 and distogram losses over training, on a log scale.</p>
 <p><img src="../strategies.png" alt="Right-fold rate on the homology and unknown groups for five training strategies" style="width:100%;height:auto"></p>
 <p>This recipe came out of a comparison of five strategies (one point per training run): with the original 3,000 steps and uniform
@@ -135,9 +137,9 @@ training set almost perfectly (98% right), and the confidence heads became overc
 ('your-sequence', 'Your sequence', 'Playground', 45, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
 <p>In the playground you can type any 12-letter sequence of A and B, all 4,096 of them, not only the proteins. The page tells you
 which group the sequence belongs to.</p>
-<p>The bar shows how the 4,096 sequences divide: 2,492 have no stable fold (gap below 0.3); 642 proteins have a known structure
-(577 trained on, 65 held out); 481 are in the homology group and 481 in the unknown group, neither ever trained on. The example
-sequence is one of the 65 held-out known structures. A training sequence is easy for the network by construction; the homology and
+<p>The bar shows how the 4,096 sequences divide: 2,118 have no stable fold (gap below 0.3); 791 proteins have a known structure
+(711 trained on, 80 held out); 593 are in the homology group and 594 in the unknown group, neither ever trained on. The example
+sequence is in the homology group: its structure was never used in training. A training sequence is easy for the network by construction; the homology and
 unknown groups are the honest check.</p>
 <p>Non-proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
 truth shows how a structure predictor behaves outside the space it was trained on.</p>
@@ -147,9 +149,9 @@ truth shows how a structure predictor behaves outside the space it was trained o
 energy units of the query's ground-state fold, the same rule used to build the training alignments, sorted by that margin. The
 32 closest are kept, and a slider chooses how many rows the network reads. You can also run with the query alone, or type your own
 alignment.</p>
-<p>The plot shows why depth matters, measured on the unknown group: with 1 row the network gets the exact fold for 28% of the
-proteins, with 16 rows for 70% (71% with 32). The true lDDT rises from 0.87 to 0.98 over the same range.</p>
-<p>The confidence does not follow: the mean pLDDT stays between 0.92 and 0.94 whatever the depth. The network was trained with
+<p>The plot shows why depth matters, measured on the unknown group: with 1 row the network gets the exact fold for 22% of the
+proteins, with 16 rows for 84% (86% with 32). The true lDDT rises from 0.85 to 0.98 over the same range.</p>
+<p>The confidence does not follow: the mean pLDDT stays between 0.91 and 0.94 whatever the depth. The network was trained with
 random depths between 1 and 16 so that its confidence would fall when the alignment is shallow, but the longer training made both
 confidence heads overconfident, a known risk when a network fits its training set closely. With one MSA row, treat a high pLDDT with
 suspicion.</p>
@@ -164,8 +166,9 @@ blue 70–90, yellow 50–70, orange below 50). For the example the mean is 95.<
 prediction and the truth are superposed on residue i. Dark is small. It tells you which parts are placed correctly <em>relative to
 each other</em>, which pLDDT cannot.</li>
 </ul>
-<p>With the current network both are optimistic: on the unknown group the predicted aligned error averages 0.23 lattice units
-against a true 0.60. The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”),
+<p>On average the predicted aligned error is now right: on the unknown group it averages 0.27 lattice units against a true 0.27
+(0.23 against 0.60 before the universe was made more chiral, when mirror images inflated the true error). Residue by residue the
+match is loose (correlation 0.21), and pLDDT tracks the true lDDT better (0.54). The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”),
 which is what is compared with the native fold. The example used a 16-row MSA and 3 recycles.</p>
 '''),
 ('hidden-truth', 'Hidden truth', 'Playground', 510, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
@@ -174,15 +177,15 @@ which is what is compared with the native fold. The example used a 16-row MSA an
 native lattice fold. For the example the RMSD is 0.04 lattice units and the fold is exact.</p>
 <p>This is the comparison a real structure predictor never gets to make at inference time. Here it lets you check how far to trust
 the confidence: a high pLDDT on a wrong fold, or a low PAE between two parts that are in fact misplaced, are failures you can find and
-study. The example's structure is known but was held out of training; proteins of the unknown group and non-proteins are the more
+study. The example is in the homology group, so its structure was never used in training; proteins of the unknown group and non-proteins are the more
 interesting cases.</p>
 <h2>How often the prediction is right</h2>
 <p><img src="../split_summary.png" alt="Correctly folded proteins in each group" style="width:100%;height:auto"></p>
 <p>Every protein predicted with the MSA network (16 MSA rows, 3 recycles) and compared with its hidden truth; the green part of each
-bar is how many come out in exactly the native fold. Trained on 577 known structures, the network folds 98% of them, 80% of the
-held-out known structures, 85% of the homology group and 70% of the unknown group: 77% of all the proteins whose structure is not
-known. In the unknown group, proteins whose fold some training protein shares come out right 86% of the time, those with a fold
-never seen 62%.</p>
+bar is how many come out in exactly the native fold. Trained on 711 known structures, the network folds 99% of them, 83% of the
+held-out known structures, 91% of the homology group and 84% of the unknown group: 87% of all the proteins whose structure is not
+known. In the unknown group, proteins whose fold some training protein shares come out right 93% of the time, those with a fold
+never seen 80%. Mirror images of the right fold are now rare: 2.4% of the unknown group and 2.5% of the homology group.</p>
 '''),
 ]
 

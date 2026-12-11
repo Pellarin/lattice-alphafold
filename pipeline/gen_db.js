@@ -1,7 +1,7 @@
 // Sequence "database" for the inference page: for each of the 2^12 sequences, its ground-state fold, gap,
 // and an MSA built by the training rule (sequences whose ground state is within DELTA of being this fold), 32 closest rows.
 const fs=require('fs');const out=process.argv[2],N=12,DELTA=2.0;
-const F={seed:1,sc:1.5,sb:0.4,su:0.4},D={};let FF=null,ENUM={};const DX=[1,0,-1,0],DY=[0,1,0,-1];
+const F={seed:1,sc:1.5,sb:0.8,su:0.4},D={};let FF=null,ENUM={};const DX=[1,0,-1,0],DY=[0,1,0,-1];
 eval(fs.readFileSync(__dirname+'/core.js','utf8'));
 makeFF();const E=enumerate(N),NS=2**N,seqs=[],emin=new Float64Array(NS),nat=new Int32Array(NS),gap=new Float64Array(NS);
 for(let m=0;m<NS;m++){const s=Array.from({length:N},(_,i)=>(m>>i)&1),f=fold(s);seqs.push(s);emin[m]=f.e;nat[m]=f.c;gap[m]=f.gap}

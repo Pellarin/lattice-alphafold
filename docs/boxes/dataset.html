@@ -6,17 +6,17 @@
 <h1>Dataset</h1>
 <p class="row">Box 4 of 12, row “Universe”</p>
 <div class="fig"><svg viewBox="516 50 135 220" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
-<p>Of the 4,096 sequences, <b>1,604 are proteins</b> (gap ≥ 0.3). They adopt <b>755 different folds</b>: most folds are reached by
-only one or a few sequences, a handful by many (the most designable fold by 17). The four examples show folds with their sequence and
+<p>Of the 4,096 sequences, <b>1,978 are proteins</b> (gap ≥ 0.3). They adopt <b>1,090 different folds</b>: most folds are reached by
+only one or a few sequences, a handful by many (the most designable fold by 16). The four examples show folds with their sequence and
 energy gap; the ringed bead is residue 1.</p>
 <p>The proteins are split to mimic what we really know, using sequences only:</p>
 <ul>
-<li><b>Known structures, 40%</b> (642): a random sample of proteins. 577 are used for training and 65, from separate folds, are held
+<li><b>Known structures, 40%</b> (791): a random sample of proteins. 711 are used for training and 80, from separate folds, are held
 out to choose the training checkpoint.</li>
-<li><b>Homology group, 30%</b> (481): the proteins whose sequence search (their MSA) finds the closest proteins of known structure. Copying the
-structure of that closest known hit gives the right fold only 47% of the time: in this universe sequence similarity is a weak
+<li><b>Homology group, 30%</b> (593): the proteins whose sequence search (their MSA) finds the closest proteins of known structure. Copying the
+structure of that closest known hit gives the right fold only 37% of the time: in this universe sequence similarity is a weak
 guide to fold.</li>
-<li><b>Unknown group, 30%</b> (481): the rest, sequence only; their search finds no close protein of known structure, or none at all. A third of them happen to share a fold with a training protein; the
+<li><b>Unknown group, 30%</b> (594): the rest, sequence only; their search finds no close protein of known structure, or none at all. 28% of them happen to share a fold with a training protein; the
 others have folds the network never saw.</li>
 </ul>
 <p>The true structures of the 60% are never used to build anything; they only score the predictions. For each protein the dataset

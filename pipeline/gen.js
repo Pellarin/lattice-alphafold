@@ -1,7 +1,7 @@
 // Dataset for the lattice AlphaFold: native folds of all 2^N sequences and fold-compatible MSAs.
 // Uses the exact hidden force field of the "Lattice Protein Universe" page (core.js copied from it).
 const fs=require('fs');const out=process.argv[2],N=+process.argv[3]||12,DELTA=+process.argv[4]||0.5,GAP=0.3;
-const F={seed:1,sc:1.5,sb:0.4,su:0.4},D={};let FF=null,ENUM={};const DX=[1,0,-1,0],DY=[0,1,0,-1];
+const F={seed:1,sc:1.5,sb:0.8,su:0.4},D={};let FF=null,ENUM={};const DX=[1,0,-1,0],DY=[0,1,0,-1];
 eval(fs.readFileSync(__dirname+'/core.js','utf8'));const str=s=>s.map(v=>v?'B':'A').join('');
 makeFF();const E=enumerate(N),NS=2**N;
 const seqs=[],emin=new Float64Array(NS),nat=new Int32Array(NS),gap=new Float64Array(NS);
