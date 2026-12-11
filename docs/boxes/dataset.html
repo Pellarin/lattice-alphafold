@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dataset · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
+<h1>Dataset</h1>
+<p class="row">Box 4 of 12, row “Universe”</p>
+<div class="fig"><svg viewBox="516 50 135 220" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>Of the 4,096 sequences, <b>1,604 are proteins</b> (gap ≥ 0.3). They adopt <b>755 different folds</b>: most folds are reached by
+only one or a few sequences, a handful by many (the most designable fold by 17). The four examples show folds with their sequence and
+energy gap; the ringed bead is residue 1.</p>
+<p>The proteins are split for training <b>by fold</b>, 80/10/10, into training, validation and test sets: 1,282 training proteins in
+604 folds, and 174 test proteins in 75 folds that no training protein shares. A test protein can therefore never be solved by copying
+a training structure, which is what makes the test meaningful. (A homology baseline that copies the fold of the closest training
+sequence gets 0% exact on the test set.)</p>
+<p>For each protein the dataset stores the sequence, the native coordinates, the energy, the gap and its multiple sequence alignment
+(next row).</p>
+<p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
+<nav class="pn"><a href="exact-folding.html">← Exact folding</a><a href="msa.html">MSA →</a></nav>
+</main></body></html>

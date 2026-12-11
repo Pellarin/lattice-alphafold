@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSA · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
+<h1>MSA</h1>
+<p class="row">Box 5 of 12, row “Training”</p>
+<div class="fig"><svg viewBox="39 352 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>AlphaFold reads evolution through a multiple sequence alignment. Here there is no evolution, so the alignment is built from the
+physics with a rule that captures what evolution would keep: a sequence enters the MSA of a protein if <b>its own ground state is
+within 2 energy units of being that protein's fold</b>. These are the toy's homologues: different sequences that are compatible with
+the same structure. Row 1 is always the query.</p>
+<p>Because all sequences have the same length there are no insertions or gaps to align. MSAs have between 10 and 162 rows (median 75);
+the example has 44.</p>
+<p>What the network can learn from them is the same signal AlphaFold uses: positions in contact tend to vary together across the
+alignment, and the pattern of allowed substitutions shows which contexts the fold tolerates. During training each batch sees the
+query plus a random subset of the alignment, between 1 and 16 rows in total, so that the network also learns to cope (and to be less
+confident) with shallow alignments.</p>
+<p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
+<nav class="pn"><a href="dataset.html">← Dataset</a><a href="evoformer.html">Evoformer →</a></nav>
+</main></body></html>

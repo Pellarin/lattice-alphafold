@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sequence · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
+<h1>Sequence</h1>
+<p class="row">Box 1 of 12, row “Universe”</p>
+<div class="fig"><svg viewBox="39 50 142 220" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>A protein in this universe is a chain of <b>12 residues</b>, each one of two letters, <b class="a">A</b> or <b class="b">B</b>.
+That makes 2<sup>12</sup> = <b>4,096 possible sequences</b>, few enough that every one of them can be folded exactly (next box).</p>
+<p>Two letters are enough for a rich folding problem because the physics is <em>context-dependent</em>: what a residue does depends not
+only on its own letter but on its neighbours along the chain. For the force field, each residue is described by its three-residue
+context (left neighbour, itself, right neighbour; 27 possibilities, the chain ends count as a third symbol) and, for bending, by its
+five-residue context (243 possibilities).</p>
+<p>The running example in the diagram is <span class="mono">BBAABABABBAA</span>.</p>
+<p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
+<nav class="pn"><span></span><a href="hidden-physics.html">Hidden physics →</a></nav>
+</main></body></html>

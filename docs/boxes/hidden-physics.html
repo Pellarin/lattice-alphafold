@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hidden physics · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
+<h1>Hidden physics</h1>
+<p class="row">Box 2 of 12, row “Universe”</p>
+<div class="fig"><svg viewBox="187 50 182 220" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>A random multi-body force field decides how each sequence folds. The network never sees it: it only ever sees sequences, alignments
+and the resulting folds, as AlphaFold only sees sequences and structures, never the physics behind them. The energy of a conformation
+is a sum of three terms:</p>
+<ul>
+<li><b>Contacts.</b> Two residues that are not chain neighbours but sit on adjacent lattice sites interact with an energy
+ε(c<sub>i</sub>, c<sub>j</sub>) that depends on the three-residue contexts of both. The 27 × 27 table is drawn at random
+(a low-rank part plus noise), so some contexts attract and others repel. In the drawing, attractive contacts are green and repulsive
+ones red.</li>
+<li><b>Bending.</b> Each inner residue pays τ(c<sub>i</sub><sup>(5)</sup>, turn) for going straight, turning left or turning right,
+depending on its five-residue context. Left and right have different costs, so the physics is <em>chiral</em>: a fold and its mirror
+image usually have different energies.</li>
+<li><b>Burial.</b> Each residue pays κ(c<sub>i</sub>, n<sub>i</sub>) depending on its context and on how many contacts n<sub>i</sub>
+(0 to 3) it makes, a crude solvation term.</li>
+</ul>
+<p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
+energy −6.68: contacts −5.03, bending −0.62, burial −1.03.</p>
+<p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
+<nav class="pn"><a href="sequence.html">← Sequence</a><a href="exact-folding.html">Exact folding →</a></nav>
+</main></body></html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database MSA · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Playground</div>
+<h1>Database MSA</h1>
+<p class="row">Box 10 of 12, row “Playground”</p>
+<div class="fig"><svg viewBox="194 604 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>The playground's “sequence database” is the whole universe. Searching it returns the sequences whose ground state is within 2
+energy units of the query's ground-state fold, the same rule used to build the training alignments, sorted by that margin. The
+32 closest are kept, and a slider chooses how many rows the network reads. You can also run with the query alone, or type your own
+alignment.</p>
+<p>The plot shows why depth matters, measured on the test set: with 1 row the network gets the exact fold for 24% of the test
+proteins, with 16 rows for 69% (and 73% with 32). The true lDDT rises from 0.81 to 0.93 over the same range. The network was trained
+with random depths between 1 and 16, so its confidence also falls when the alignment is shallow.</p>
+<p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
+<nav class="pn"><a href="your-sequence.html">← Your sequence</a><a href="prediction.html">Prediction →</a></nav>
+</main></body></html>

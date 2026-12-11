@@ -1,0 +1,210 @@
+# Builds docs/workflow.html (the clickable workflow diagram) and docs/boxes/*.html (one page per box).
+# The diagram itself is docs/workflow.svg; each box page shows its crop of it.
+import html, os, re
+
+here = os.path.dirname(os.path.abspath(__file__))
+docs = os.path.join(here, '..', 'docs')
+svg = open(os.path.join(docs, 'workflow.svg')).read()
+
+# (slug, title, row, x, y, w, h, step page, step label, body html)
+R1, R2, R3 = (56, 208), (358, 160), (610, 160)
+BOXES = [
+('sequence', 'Sequence', 'Universe', 45, *R1[:1], 130, R1[1], 'universe.html', 'Step 1 · The universe', '''
+<p>A protein in this universe is a chain of <b>12 residues</b>, each one of two letters, <b class="a">A</b> or <b class="b">B</b>.
+That makes 2<sup>12</sup> = <b>4,096 possible sequences</b>, few enough that every one of them can be folded exactly (next box).</p>
+<p>Two letters are enough for a rich folding problem because the physics is <em>context-dependent</em>: what a residue does depends not
+only on its own letter but on its neighbours along the chain. For the force field, each residue is described by its three-residue
+context (left neighbour, itself, right neighbour; 27 possibilities, the chain ends count as a third symbol) and, for bending, by its
+five-residue context (243 possibilities).</p>
+<p>The running example in the diagram is <span class="mono">BBAABABABBAA</span>.</p>
+'''),
+('hidden-physics', 'Hidden physics', 'Universe', 193, R1[0], 170, R1[1], 'universe.html', 'Step 1 · The universe', '''
+<p>A random multi-body force field decides how each sequence folds. The network never sees it: it only ever sees sequences, alignments
+and the resulting folds, as AlphaFold only sees sequences and structures, never the physics behind them. The energy of a conformation
+is a sum of three terms:</p>
+<ul>
+<li><b>Contacts.</b> Two residues that are not chain neighbours but sit on adjacent lattice sites interact with an energy
+ε(c<sub>i</sub>, c<sub>j</sub>) that depends on the three-residue contexts of both. The 27 × 27 table is drawn at random
+(a low-rank part plus noise), so some contexts attract and others repel. In the drawing, attractive contacts are green and repulsive
+ones red.</li>
+<li><b>Bending.</b> Each inner residue pays τ(c<sub>i</sub><sup>(5)</sup>, turn) for going straight, turning left or turning right,
+depending on its five-residue context. Left and right have different costs, so the physics is <em>chiral</em>: a fold and its mirror
+image usually have different energies.</li>
+<li><b>Burial.</b> Each residue pays κ(c<sub>i</sub>, n<sub>i</sub>) depending on its context and on how many contacts n<sub>i</sub>
+(0 to 3) it makes, a crude solvation term.</li>
+</ul>
+<p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
+energy −6.68: contacts −5.03, bending −0.62, burial −1.03.</p>
+'''),
+('exact-folding', 'Exact folding', 'Universe', 381, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
+<p>On a 2D square lattice a chain of 12 residues has exactly <b>30,073 self-avoiding conformations</b>, once the first bond is fixed
+along +x so that rotations are not counted twice. (Mirror images are counted separately, because the bending term tells them apart.)
+All of them are enumerated, and every sequence is scored in every conformation.</p>
+<p>The histogram is the energy spectrum of the example sequence: how many of the 30,073 conformations fall at each energy. The native
+fold (blue) is the single lowest point at −6.68; the second-best conformation (orange) lies 0.85 above it. That difference is the
+<b>energy gap</b>.</p>
+<p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
+as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
+'''),
+('dataset', 'Dataset', 'Universe', 522, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
+<p>Of the 4,096 sequences, <b>1,604 are proteins</b> (gap ≥ 0.3). They adopt <b>755 different folds</b>: most folds are reached by
+only one or a few sequences, a handful by many (the most designable fold by 17). The four examples show folds with their sequence and
+energy gap; the ringed bead is residue 1.</p>
+<p>The proteins are split for training <b>by fold</b>, 80/10/10, into training, validation and test sets: 1,282 training proteins in
+604 folds, and 174 test proteins in 75 folds that no training protein shares. A test protein can therefore never be solved by copying
+a training structure, which is what makes the test meaningful. (A homology baseline that copies the fold of the closest training
+sequence gets 0% exact on the test set.)</p>
+<p>For each protein the dataset stores the sequence, the native coordinates, the energy, the gap and its multiple sequence alignment
+(next row).</p>
+'''),
+('msa', 'MSA', 'Training', 45, R2[0], 135, R2[1], 'inside.html', 'Step 2 · Inside the network', '''
+<p>AlphaFold reads evolution through a multiple sequence alignment. Here there is no evolution, so the alignment is built from the
+physics with a rule that captures what evolution would keep: a sequence enters the MSA of a protein if <b>its own ground state is
+within 2 energy units of being that protein's fold</b>. These are the toy's homologues: different sequences that are compatible with
+the same structure. Row 1 is always the query.</p>
+<p>Because all sequences have the same length there are no insertions or gaps to align. MSAs have between 10 and 162 rows (median 75);
+the example has 44.</p>
+<p>What the network can learn from them is the same signal AlphaFold uses: positions in contact tend to vary together across the
+alignment, and the pattern of allowed substitutions shows which contexts the fold tolerates. During training each batch sees the
+query plus a random subset of the alignment, between 1 and 16 rows in total, so that the network also learns to cope (and to be less
+confident) with shallow alignments.</p>
+'''),
+('evoformer', 'Evoformer', 'Training', 200, R2[0], 135, R2[1], 'inside.html', 'Step 2 · Inside the network', '''
+<p>The trunk of the network keeps two representations and lets them talk to each other, as in AlphaFold 2:</p>
+<ul>
+<li>the <b>MSA representation</b> m, one 32-number vector per row and residue, started from the letters of the alignment;</li>
+<li>the <b>pair representation</b> z, one 32-number vector per residue pair, started from the query letters and the separation
+along the chain.</li>
+</ul>
+<p>Each of the 4 Evoformer blocks applies, in order: row attention along each sequence, biased by the pair representation; column
+attention across the sequences at each position; transitions; the <b>outer product mean</b>, which writes co-variation between two
+columns of the MSA into the pair (i, j); and the two <b>triangle multiplicative updates</b>, which update pair (i, j) from pairs
+(i, k) and (j, k) so that distances stay consistent. Triangle attention, MSA clustering and templates are left out.</p>
+<p>The image is the pair representation read out as a contact map for the example: predicted contact probability above the diagonal,
+native contacts below. Every native contact is predicted.</p>
+'''),
+('structure', 'Structure module', 'Training', 355, R2[0], 135, R2[1], 'inside.html', 'Step 2 · Inside the network', '''
+<p>The structure module turns the representations into coordinates. Every residue carries a 2D <b>frame</b>: a rotation angle θ and a
+position (x, y). All frames start at the origin (the “black hole” start) and are moved by 4 layers with shared weights.</p>
+<p>In each layer, <b>invariant point attention</b> lets every residue attend to every other using three signals: the single
+representation (taken from MSA row 1), the pair representation, and the distance between points that each residue places in its own
+local frame. Because the geometric part is computed in local frames, the result does not change if the whole molecule is rotated or
+moved. Each residue then predicts a small rotation and shift, applied in its own frame.</p>
+<p>The four panels are the example after layers 1 to 4, superposed on the native fold, with the RMSD to the native falling from 0.32
+to 0.08 lattice units. The whole network is then run again with its own output fed back (<b>recycling</b>, up to 3 times).</p>
+<p>Frames are only rotated, never reflected, so the network cannot settle for the mirror image of the right fold, which matters
+because the hidden physics is chiral.</p>
+'''),
+('losses', 'Losses', 'Training', 510, R2[0], 135, R2[1], 'inside.html', 'Step 2 · Inside the network', '''
+<p>Training minimises a weighted sum of five terms:</p>
+<ul>
+<li><b>FAPE</b> (frame-aligned point error), the main loss: for every pair (i, j), where residue j is seen from residue i's frame, in the
+prediction against the native, capped at 4 lattice units. It is measured in local frames, so it needs no superposition, and it
+penalises mirror images. It is applied after every structure-module layer and, with extra weight, after the last.</li>
+<li><b>Distogram</b>: cross-entropy of a head on the pair representation that predicts each residue-pair distance in 18 bins.</li>
+<li><b>pLDDT</b>: a head on the single representation predicts each residue's own lDDT, in 10 bins.</li>
+<li><b>PAE</b>: a head on the pair representation predicts the aligned error of j in i's frame, in 16 bins of 0.25 lattice units.</li>
+</ul>
+<p>Total loss = 0.5 FAPE(all layers) + 0.5 FAPE(last layer) + 0.3 distogram + 0.2 pLDDT + 0.2 PAE. The two confidence heads read
+<em>detached</em> representations: they learn to judge the structure without being able to change it. The curves show the FAPE and
+distogram losses over the 3,000 training steps (AdamW, batches of 16, 0 to 2 random recycles per step), on a log scale.</p>
+'''),
+('your-sequence', 'Your sequence', 'Playground', 45, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
+<p>In the playground you can type any 12-letter sequence of A and B, all 4,096 of them, not only the proteins. The page tells you
+whether the sequence was in the training, validation or test set, or is not a protein at all.</p>
+<p>The bar shows how the 4,096 sequences divide: 2,492 have no stable fold (gap below 0.3), 1,282 are training proteins, 148
+validation and 174 test. A training sequence (like the example) is easy for the network by construction; a test sequence is the honest
+check, because its fold was never seen in training.</p>
+<p>Non-proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
+truth shows how a structure predictor behaves outside the space it was trained on.</p>
+'''),
+('database-msa', 'Database MSA', 'Playground', 200, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
+<p>The playground's “sequence database” is the whole universe. Searching it returns the sequences whose ground state is within 2
+energy units of the query's ground-state fold, the same rule used to build the training alignments, sorted by that margin. The
+32 closest are kept, and a slider chooses how many rows the network reads. You can also run with the query alone, or type your own
+alignment.</p>
+<p>The plot shows why depth matters, measured on the test set: with 1 row the network gets the exact fold for 24% of the test
+proteins, with 16 rows for 69% (and 73% with 32). The true lDDT rises from 0.81 to 0.93 over the same range. The network was trained
+with random depths between 1 and 16, so its confidence also falls when the alignment is shallow.</p>
+'''),
+('prediction', 'Prediction', 'Playground', 355, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
+<p>The prediction runs entirely in your browser: the trained weights are loaded and the network's forward pass is computed in
+JavaScript, matching PyTorch to about 10<sup>−6</sup>. You can step through the recycles and structure-module layers.</p>
+<ul>
+<li><b>pLDDT</b> colours each residue by how well the network thinks it is placed (AlphaFold colour scale: dark blue above 90, light
+blue 70–90, yellow 50–70, orange below 50). For the example the mean is 92.</li>
+<li><b>PAE</b> (predicted aligned error) is a matrix: entry (i, j) is the expected error in the position of residue j when the
+prediction and the truth are superposed on residue i. Dark is small. It tells you which parts are placed correctly <em>relative to
+each other</em>, which pLDDT cannot.</li>
+</ul>
+<p>The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”), which is what is
+compared with the native fold. The example used a 16-row MSA and 3 recycles.</p>
+'''),
+('hidden-truth', 'Hidden truth', 'Playground', 510, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
+<p>Because the universe is solved exactly, the right answer is always known. After predicting, you can reveal the native fold
+(grey in the drawing) and compare: the RMSD after superposition, the lDDT, and whether the snapped prediction is <b>exactly</b> the
+native lattice fold. For the example the RMSD is 0.08 lattice units and the fold is exact.</p>
+<p>This is the comparison a real structure predictor never gets to make at inference time. Here it lets you check how far to trust
+the confidence: a high pLDDT on a wrong fold, or a low PAE between two parts that are in fact misplaced, are failures you can find and
+study. The example is a training protein, so its near-perfect prediction is an illustration; test proteins and non-proteins are the
+interesting cases.</p>
+'''),
+]
+
+CSS = '''
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1020);--ink:light-dark(#14141a,#e8ebf5);--mute:light-dark(#5b6070,#9aa1b5);
+--rule:light-dark(#dfe3ee,#262d44);--link:light-dark(#1240e0,#7f9bff);--A:#378ADD;--B:#D98A00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 20px 60px}a{color:var(--link)}
+.crumb{font-size:14px;color:var(--mute)}h1{font-size:32px;margin:6px 0 4px;line-height:1.2}.row{color:var(--mute);margin:0 0 18px}
+.fig{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:6px;margin:0 0 20px;display:flex;justify-content:center}
+.fig svg{width:min(100%,340px);height:auto}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.a{color:var(--A)}.b{color:var(--B)}
+li{margin:0 0 6px}.go{margin:22px 0;padding:12px 16px;border:1px solid var(--rule);border-radius:8px}
+nav.pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px;border-top:1px solid var(--rule);padding-top:14px}
+'''
+
+def crop(x, y, w, h, href):
+    p = 6; X, Y, W, H = x - p, y - p, w + 2 * p, h + 2 * p
+    return (f'<svg viewBox="{X} {Y} {W} {H}" role="img" aria-label="This box in the workflow diagram">'
+            f'<image href="{href}" x="0" y="0" width="680" height="818"/></svg>')
+
+os.makedirs(os.path.join(docs, 'boxes'), exist_ok=True)
+open(os.path.join(docs, 'boxes', 'style.css'), 'w').write(CSS)
+for k, (slug, title, row, x, y, w, h, page, plabel, body) in enumerate(BOXES):
+    prv = BOXES[k - 1] if k > 0 else None; nxt = BOXES[k + 1] if k + 1 < len(BOXES) else None
+    pn = (f'<a href="{prv[0]}.html">← {prv[1]}</a>' if prv else '<span></span>') + \
+         (f'<a href="{nxt[0]}.html">{nxt[1]} →</a>' if nxt else '<span></span>')
+    doc = f'''<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)} · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · {row}</div>
+<h1>{html.escape(title)}</h1>
+<p class="row">Box {k + 1} of {len(BOXES)}, row “{row}”</p>
+<div class="fig">{crop(x, y, w, h, '../workflow.svg')}</div>
+{body.strip()}
+<p class="go">See it live: <a href="../{page}">{plabel}</a></p>
+<nav class="pn">{pn}</nav>
+</main></body></html>
+'''
+    open(os.path.join(docs, 'boxes', slug + '.html'), 'w').write(doc)
+
+# clickable diagram: transparent links laid over every box
+inner = re.sub(r'^<svg[^>]*>', '', svg.strip()); inner = re.sub(r'</svg>\s*$', '', inner)
+links = ''.join(f'<a href="boxes/{b[0]}.html" aria-label="{html.escape(b[1])}"><title>{html.escape(b[1])}</title>'
+                f'<rect class="hit" x="{b[3]}" y="{b[4]}" width="{b[5]}" height="{b[6]}" rx="8"/></a>' for b in BOXES)
+page = f'''<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow · Lattice AlphaFold</title><link rel="stylesheet" href="boxes/style.css">
+<style>.wf{{max-width:900px;margin:0 auto}}.wf svg{{width:100%;height:auto;display:block}}
+.hit{{fill:transparent;stroke:transparent;stroke-width:3;cursor:pointer}}.hit:hover,a:focus .hit{{fill:rgba(18,64,224,.06);stroke:#1240e0}}</style></head>
+<body><main>
+<div class="crumb">Lattice AlphaFold · <a href="universe.html">1 · The universe</a> · <a href="inside.html">2 · Inside the network</a> · <a href="index.html">3 · Playground</a></div>
+<h1>How it fits together</h1>
+<p class="row">Click any box for a page that explains it.</p>
+<div class="wf"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 818" role="img">{inner}{links}</svg></div>
+</main></body></html>
+'''
+open(os.path.join(docs, 'workflow.html'), 'w').write(page)
+print('wrote workflow.html and', len(BOXES), 'box pages')

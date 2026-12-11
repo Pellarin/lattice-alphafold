@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evoformer · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
+<h1>Evoformer</h1>
+<p class="row">Box 6 of 12, row “Training”</p>
+<div class="fig"><svg viewBox="194 352 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>The trunk of the network keeps two representations and lets them talk to each other, as in AlphaFold 2:</p>
+<ul>
+<li>the <b>MSA representation</b> m, one 32-number vector per row and residue, started from the letters of the alignment;</li>
+<li>the <b>pair representation</b> z, one 32-number vector per residue pair, started from the query letters and the separation
+along the chain.</li>
+</ul>
+<p>Each of the 4 Evoformer blocks applies, in order: row attention along each sequence, biased by the pair representation; column
+attention across the sequences at each position; transitions; the <b>outer product mean</b>, which writes co-variation between two
+columns of the MSA into the pair (i, j); and the two <b>triangle multiplicative updates</b>, which update pair (i, j) from pairs
+(i, k) and (j, k) so that distances stay consistent. Triangle attention, MSA clustering and templates are left out.</p>
+<p>The image is the pair representation read out as a contact map for the example: predicted contact probability above the diagonal,
+native contacts below. Every native contact is predicted.</p>
+<p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
+<nav class="pn"><a href="msa.html">← MSA</a><a href="structure.html">Structure module →</a></nav>
+</main></body></html>

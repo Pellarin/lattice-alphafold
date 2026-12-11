@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hidden truth · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Playground</div>
+<h1>Hidden truth</h1>
+<p class="row">Box 12 of 12, row “Playground”</p>
+<div class="fig"><svg viewBox="504 604 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>Because the universe is solved exactly, the right answer is always known. After predicting, you can reveal the native fold
+(grey in the drawing) and compare: the RMSD after superposition, the lDDT, and whether the snapped prediction is <b>exactly</b> the
+native lattice fold. For the example the RMSD is 0.08 lattice units and the fold is exact.</p>
+<p>This is the comparison a real structure predictor never gets to make at inference time. Here it lets you check how far to trust
+the confidence: a high pLDDT on a wrong fold, or a low PAE between two parts that are in fact misplaced, are failures you can find and
+study. The example is a training protein, so its near-perfect prediction is an illustration; test proteins and non-proteins are the
+interesting cases.</p>
+<p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
+<nav class="pn"><a href="prediction.html">← Prediction</a><span></span></nav>
+</main></body></html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exact folding · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
+<h1>Exact folding</h1>
+<p class="row">Box 3 of 12, row “Universe”</p>
+<div class="fig"><svg viewBox="375 50 135 220" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>On a 2D square lattice a chain of 12 residues has exactly <b>30,073 self-avoiding conformations</b>, once the first bond is fixed
+along +x so that rotations are not counted twice. (Mirror images are counted separately, because the bending term tells them apart.)
+All of them are enumerated, and every sequence is scored in every conformation.</p>
+<p>The histogram is the energy spectrum of the example sequence: how many of the 30,073 conformations fall at each energy. The native
+fold (blue) is the single lowest point at −6.68; the second-best conformation (orange) lies 0.85 above it. That difference is the
+<b>energy gap</b>.</p>
+<p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
+as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
+<p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
+<nav class="pn"><a href="hidden-physics.html">← Hidden physics</a><a href="dataset.html">Dataset →</a></nav>
+</main></body></html>

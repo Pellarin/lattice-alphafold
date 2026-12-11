@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Losses · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
+<h1>Losses</h1>
+<p class="row">Box 8 of 12, row “Training”</p>
+<div class="fig"><svg viewBox="504 352 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<p>Training minimises a weighted sum of five terms:</p>
+<ul>
+<li><b>FAPE</b> (frame-aligned point error), the main loss: for every pair (i, j), where residue j is seen from residue i's frame, in the
+prediction against the native, capped at 4 lattice units. It is measured in local frames, so it needs no superposition, and it
+penalises mirror images. It is applied after every structure-module layer and, with extra weight, after the last.</li>
+<li><b>Distogram</b>: cross-entropy of a head on the pair representation that predicts each residue-pair distance in 18 bins.</li>
+<li><b>pLDDT</b>: a head on the single representation predicts each residue's own lDDT, in 10 bins.</li>
+<li><b>PAE</b>: a head on the pair representation predicts the aligned error of j in i's frame, in 16 bins of 0.25 lattice units.</li>
+</ul>
+<p>Total loss = 0.5 FAPE(all layers) + 0.5 FAPE(last layer) + 0.3 distogram + 0.2 pLDDT + 0.2 PAE. The two confidence heads read
+<em>detached</em> representations: they learn to judge the structure without being able to change it. The curves show the FAPE and
+distogram losses over the 3,000 training steps (AdamW, batches of 16, 0 to 2 random recycles per step), on a log scale.</p>
+<p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
+<nav class="pn"><a href="structure.html">← Structure module</a><a href="your-sequence.html">Your sequence →</a></nav>
+</main></body></html>

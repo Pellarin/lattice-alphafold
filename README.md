@@ -9,7 +9,9 @@ and that network running in your browser. Everything runs client-side; no server
 | 2 | [Inside a Lattice AlphaFold](https://pellarin.github.io/lattice-alphafold/inside.html) | The trained model and its internals for test proteins, with pLDDT and PAE |
 | 3 | [Fold your own sequence](https://pellarin.github.io/lattice-alphafold/) | Inference: type any 12-letter sequence of A and B, build an MSA from the sequence database, and get a predicted fold with its pLDDT and PAE. Then reveal the hidden ground truth and check whether the prediction was right |
 
-![Workflow of the lattice AlphaFold](docs/workflow.svg)
+[![Workflow of the lattice AlphaFold](docs/workflow.svg)](https://pellarin.github.io/lattice-alphafold/workflow.html)
+
+**[Interactive version](https://pellarin.github.io/lattice-alphafold/workflow.html):** click any box for a page that explains it.
 
 *How it fits together, shown for the sequence BBAABABABBAA.*
 - **Top row:** the hidden universe. Its physics, the exact energy spectrum of one sequence, and example folds from the dataset.
@@ -69,6 +71,8 @@ docs/                     the web pages (served by GitHub Pages)
   viewer.json             step 2 data: test-set results and network internals
   index.html              step 3: the playground, with its inference engine
   workflow.svg            the diagram above
+  workflow.html           the clickable diagram
+  boxes/                  one explanatory page per box of the diagram
   msa_pae.weights.json    MSA network weights (float32, base64)
   single_pae.weights.json single-sequence network weights
   msa_pae.json, single_pae.json   weight manifests (offset and shape of each tensor)
@@ -83,6 +87,7 @@ pipeline/                 everything needed to rebuild docs/ from scratch
   export_web.py           exports weights, metrics and reference outputs (step 3)
   export_viewer.py        exports test-set results and network internals (step 2)
   publish.py              writes the exported files into docs/
+  make_overview.py        builds workflow.html and the box pages from workflow.svg
   engine.js, check.js     JavaScript forward pass and its check against PyTorch
 ```
 
