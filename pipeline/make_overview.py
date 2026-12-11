@@ -148,6 +148,12 @@ native lattice fold. For the example the RMSD is 0.08 lattice units and the fold
 the confidence: a high pLDDT on a wrong fold, or a low PAE between two parts that are in fact misplaced, are failures you can find and
 study. The example is a training protein, so its near-perfect prediction is an illustration; test proteins and non-proteins are the
 interesting cases.</p>
+<h2>How often the prediction is right</h2>
+<p><img src="../split_summary.png" alt="Correctly folded proteins in the training, validation and test sets" style="width:100%;height:auto"></p>
+<p>Every one of the 1,604 proteins predicted with the MSA network (16 MSA rows, 3 recycles) and compared with its hidden truth. Bar
+length is the number of proteins in each set; the green part is how many come out in exactly the native fold. The network gets 77%
+of the training proteins right, so it is not simply memorising them, and 69% of the test proteins, whose folds it never saw in
+training. Validation (61%) and test are small sets split by fold, so a few difficult folds move their percentages by several points.</p>
 '''),
 ]
 
@@ -160,7 +166,7 @@ main{max-width:880px;margin:0 auto;padding:28px 20px 60px}a{color:var(--link)}
 .fig{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:6px;margin:0 0 20px;display:flex;justify-content:center}
 .fig svg{width:min(100%,340px);height:auto}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.a{color:var(--A)}.b{color:var(--B)}
-li{margin:0 0 6px}.go{margin:22px 0;padding:12px 16px;border:1px solid var(--rule);border-radius:8px}
+li{margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}.go{margin:22px 0;padding:12px 16px;border:1px solid var(--rule);border-radius:8px}
 nav.pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px;border-top:1px solid var(--rule);padding-top:14px}
 '''
 

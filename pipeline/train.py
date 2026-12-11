@@ -3,7 +3,8 @@
 #   single_pae  : single-sequence network (MSA depth 1), 2,500 steps
 # Usage: python train.py            (both)
 #        python train.py msa_pae_aug
-import sys
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import af_model as A
 
 RUNS = {

@@ -60,6 +60,14 @@ A small PyTorch re-implementation of the AlphaFold 2 architecture, cut down to 2
 On the test folds, the MSA network predicts the exact lattice fold for 69% of proteins with 16 MSA rows and 24% with one row
 (see `docs/summary.json`).
 
+![Correctly folded proteins in each set](docs/split_summary.png)
+
+*Correctly folded proteins in the training, validation and test sets (sets split by fold, 80/10/10). Every protein is predicted
+with the MSA network (16 MSA rows, 3 recycles); a prediction is correct when its closest lattice conformation is exactly the native
+fold. The network gets 77% of the training proteins right, so it does not simply memorise them, and 69% of the test proteins, whose
+folds it never saw. The validation and test sets are small, so a few difficult folds move their percentages by several points.
+Made by `pipeline/plot_split_summary.py`.*
+
 In the browser, the forward pass is a plain JavaScript port of the PyTorch model. It matches PyTorch to about 1e-6 in coordinates (`pipeline/check.js`).
 
 ## Repository layout
@@ -72,6 +80,7 @@ docs/                     the web pages (served by GitHub Pages)
   index.html              step 3: the playground, with its inference engine
   workflow.svg            the diagram above
   workflow.html           the clickable diagram
+  split_summary.png       correctly folded proteins per set
   boxes/                  one explanatory page per box of the diagram
   msa_pae.weights.json    MSA network weights (float32, base64)
   single_pae.weights.json single-sequence network weights
@@ -88,6 +97,7 @@ pipeline/                 everything needed to rebuild docs/ from scratch
   export_viewer.py        exports test-set results and network internals (step 2)
   publish.py              writes the exported files into docs/
   make_overview.py        builds workflow.html and the box pages from workflow.svg
+  plot_split_summary.py   the figure of correctly folded proteins per set (split_summary.png)
   engine.js, check.js     JavaScript forward pass and its check against PyTorch
 ```
 
