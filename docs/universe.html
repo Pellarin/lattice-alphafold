@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice Protein Universe</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b10,#e8ebf5);--mute:light-dark(#5b6070,#9aa1b5);--rule:light-dark(#dfe3ee,#232a40);--zone:light-dark(#eef2ff,#111830);--cob:light-dark(#1240e0,#6f8dff);--A:light-dark(#1240e0,#6f8dff);--B:light-dark(#d98a00,#f0b13a);--ok:light-dark(#0f8a7a,#3fd1b9);--bad:light-dark(#e2401b,#ff6a45);--grid:light-dark(#e8ebf3,#1a2036)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+
+<style>
+.strip{background:var(--cob);color:#fff;padding:18px max(4vw,16px)}
+.strip h1{font-size:clamp(26px,3.4vw,40px);font-weight:600;max-width:30ch;text-wrap:balance}
+.strip p{margin:6px 0 0;max-width:80ch;opacity:.9;font-size:15px}
+</style>
+<header class="strip">
+  <h1>A toy protein universe for a lattice AlphaFold</h1>
+  <p>Step 1: the hidden physics and the training set. Sequences are written in a two-letter alphabet, A and B, and fold on a 2D square lattice. A random multi-body force field, which the network will never see, decides each sequence's native fold. It is found exactly by enumerating every conformation, so the fold is reproducible, and only sequences with a unique, well-separated ground state count as proteins.</p>
+<nav class="steps" aria-label="Lattice AlphaFold series"><a href="universe.html" aria-current="page">1 · The universe</a><a href="inside.html">2 · Inside the network</a><a href="index.html">3 · Playground</a></nav>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);grid-template-areas:"stage ctl" "plots ctl";gap:0 clamp(16px,2.5vw,32px);align-items:start}
+.main>.stage{grid-area:stage}.main>.ctls{grid-area:ctl;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}.main>.plots{grid-area:plots}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "ctl" "plots"}.main>.ctls{position:static;max-height:none;overflow:visible;margin-top:16px}}
+.stage{border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.stage .fig{min-height:clamp(340px,56vh,600px)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px;border-top:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:6px;border-radius:50%}
+.legend i.l{width:18px;height:3px;border-radius:2px;vertical-align:middle}
+.vals{position:absolute;top:10px;left:10px;background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid var(--rule);border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.5;display:grid;grid-template-columns:auto auto;gap:0 12px;pointer-events:none}
+.vals b{text-align:right;font-variant-numeric:tabular-nums}
+.panel{background:var(--zone);border-radius:6px;padding:16px 18px}
+.panel+.panel{margin-top:14px}
+.panel h3{font:600 15px "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.ctl{margin-bottom:12px}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:500}
+.ctl label b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--cob)}
+.ctl small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+input[type=range]{width:100%;height:32px;accent-color:var(--cob);margin:2px 0 0}
+input[type=text]{width:100%;min-height:44px;font:16px "JetBrains Mono",monospace;letter-spacing:.08em;padding:0 10px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--cob);background:transparent;color:var(--cob);cursor:pointer}
+button.pri{background:var(--cob);color:#fff}button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+.chk{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:14px;margin-top:8px}
+.chk input{width:18px;height:18px;vertical-align:-3px;accent-color:var(--cob)}
+.nums{display:grid;grid-template-columns:auto auto;gap:0;font-size:14px}
+.nums div{padding:6px 0;border-bottom:1px solid var(--rule)}
+.nums div:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0;line-height:1.4}
+.warn{color:var(--bad);font-weight:600}
+.diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(16px,2.5vw,32px);margin-top:clamp(20px,3vw,32px)}
+.diag h2{font-size:20px;margin-bottom:4px}.diag p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.diag .fig{min-height:260px;border:1px solid var(--rule);border-radius:6px}
+.prog{height:8px;border-radius:4px;background:var(--rule);overflow:hidden;margin-top:10px}.prog>div{height:100%;width:0;background:var(--cob)}
+</style>
+<section class="band main">
+  <div class="stage">
+    <div class="fig"><svg id="fig" role="img" aria-label="Native fold of the current sequence on the square lattice"></svg><div class="vals" id="vals"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--A)"></i>A</span><span><i style="background:var(--B)"></i>B</span>
+      <span><i class="l" style="background:var(--ok)"></i>attractive contact</span><span><i class="l" style="background:var(--bad)"></i>repulsive contact</span>
+      <span>Residue 1 is ringed; the first bond always points right.</span>
+    </div>
+  </div>
+  <div class="ctls">
+    <div class="panel">
+      <h3>Sequence</h3>
+      <div class="ctl"><label for="seq">Sequence (A/B, 6–14 residues)</label><input type="text" id="seq" class="mono" maxlength="14" value="BBAABABABBAA" autocomplete="off" spellcheck="false"><small id="seqnote"></small></div>
+      <div class="btns"><button class="pri" id="rnd">Random foldable</button><button id="mut">Point mutation</button></div>
+    </div>
+    <div class="panel">
+      <h3>Hidden force field</h3>
+      <div class="ctl"><label for="ffs">Random seed <b id="ffsV"></b></label><input type="range" id="ffs" min="1" max="50" step="1" value="1"></div>
+      <div class="ctl"><label for="sc">Contact strength <b id="scV"></b></label><input type="range" id="sc" min="0" max="3" step="0.1" value="1.5"></div>
+      <div class="ctl"><label for="sb">Bending strength <b id="sbV"></b></label><input type="range" id="sb" min="0" max="1.5" step="0.05" value="0.4"></div>
+      <div class="ctl"><label for="su">Burial strength <b id="suV"></b></label><input type="range" id="su" min="0" max="1.5" step="0.05" value="0.4"></div>
+      <small class="note">Changing the field changes the whole universe: every native fold and the dataset are regenerated.</small>
+    </div>
+    <div class="panel">
+      <h3>Training set</h3>
+      <div class="ctl"><label for="N">Chain length N <b id="NV"></b></label><input type="range" id="N" min="8" max="14" step="1" value="12"><small id="Nnote"></small></div>
+      <div class="ctl"><label for="ns">Sequences to try <b id="nsV"></b></label><input type="range" id="ns" min="50" max="16384" step="50" value="600"><small id="nsnote"></small></div>
+      <div class="ctl"><label for="fa">Fraction of A <b id="faV"></b></label><input type="range" id="fa" min="0.2" max="0.8" step="0.05" value="0.5"></div>
+      <div class="ctl"><label for="gp">Minimum energy gap <b id="gpV"></b></label><input type="range" id="gp" min="0" max="1.5" step="0.05" value="0.3"><small>A sequence is kept only if its native fold is lower than every other conformation by at least this much.</small></div>
+      <div class="btns"><button class="pri" id="gen">Generate dataset</button></div>
+      <div class="prog"><div id="bar"></div></div>
+      <p class="note" id="gstat"></p>
+    </div>
+    <div class="panel"><div class="nums" id="nums"></div></div>
+  </div>
+  <div class="plots">
+    <div class="diag">
+      <div><h2>Energy landscape</h2><p>Energies of all conformations of this sequence. The native fold is the lowest; the gap to the next one decides whether it is a reproducible fold.</p><div class="fig"><svg id="dos"></svg></div></div>
+      <div><h2>Stability against temperature</h2><p>Boltzmann probability of the native fold, p<sub>nat</sub>(T). The folding temperature T<sub>f</sub> is where it drops to one half.</p><div class="fig"><svg id="pT"></svg></div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.ds h2{font-size:24px;margin:0 0 6px}.ds>p{margin:0 0 12px;color:var(--mute);max-width:80ch}
+.dsgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px)}
+@media(max-width:760px){.dsgrid{grid-template-columns:minmax(0,1fr)}}
+.dsgrid .fig{min-height:240px;border:1px solid var(--rule);border-radius:6px}
+.dsgrid h3,.rules h3{font:600 16px "Space Grotesk",Inter,sans-serif;margin:0 0 4px}.dsgrid p,.rules p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:16px}
+.gal button{display:block;height:auto;min-height:0;padding:6px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);font:400 11px "JetBrains Mono",monospace;text-align:center;cursor:pointer}
+.gal button:hover{border-color:var(--cob)}.gal svg{width:100%;height:auto;display:block}
+.gal small{display:block;color:var(--mute);font:11px Inter,sans-serif}
+.exp{margin-top:18px}.exp textarea{width:100%;height:160px;font:12px/1.4 "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px}
+</style>
+<section class="band ds" id="dataset">
+  <h2>The dataset</h2>
+  <p id="dsintro">Generate a dataset to see its statistics here. Each entry is a foldable sequence with its native coordinates, contact map, energy and gap.</p>
+  <div class="dsgrid">
+    <div><h3>How many sequences fold into each fold</h3><p>Folds ranked by the number of sequences that adopt them (designability). Over all 4,096 sequences of length 12, the top fold has 17 sequences and the median fold one: a few folds attract many sequences, as in real protein space. A random sample of a few hundred hides this.</p><div class="fig"><svg id="des"></svg></div></div>
+    <div><h3>Energy gaps of the sequences tried</h3><p>Gap between the native and the second-best conformation, for every sequence tried. Only those right of the threshold become training examples.</p><div class="fig"><svg id="gaps"></svg></div></div>
+  </div>
+  <div class="gal" id="gal"></div>
+  <div class="exp">
+    <h3>Export</h3>
+    <p class="note">JSON with one record per protein: sequence, native coordinates (first bond along +x), contacts, energy, gap and p<sub>nat</sub> at T = 0.5. The force field is not included unless you tick the box, so the rules stay hidden from the model.</p>
+    <div class="chk"><label><input type="checkbox" id="incFF"> include the hidden force field (for checking only)</label></div>
+    <div class="btns"><button id="copy">Copy JSON</button></div>
+    <textarea id="json" readonly aria-label="Dataset as JSON"></textarea>
+  </div>
+</section>
+
+<style>
+.rules{background:var(--zone)}
+.rules .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(16px,2.5vw,32px)}
+.rules .fig{min-height:300px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.rules details summary{cursor:pointer;font:600 24px "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+</style>
+<section class="band rules">
+  <details id="reveal"><summary>Reveal the hidden rules</summary>
+    <p style="margin:8px 0 16px">What the network must learn from examples alone. Contexts are written as the residue with its neighbours, with "·" for a chain end.</p>
+    <div class="cols">
+      <div><h3>Contact energies ε between triplet contexts</h3><p>Each residue is classed by its triplet (left neighbour, itself, right neighbour): 27 classes with chain ends. Blue cells attract, red repel.</p><div class="fig"><svg id="heps"></svg></div></div>
+      <div><h3>Preferred turn for each 5-residue window</h3><p>Rows: the two residues before; columns: the residue and the two after. Colour shows the favoured move at the centre residue: straight, left or right; paler means a weaker preference.</p><div class="fig"><svg id="htau"></svg></div></div>
+      <div><h3>Burial energy κ by number of contacts</h3><p>Energy of a residue with 0, 1, 2 or 3 contacts, by triplet context. It is a many-body term: what a contact is worth depends on how many others the residue already has.</p><div class="fig"><svg id="hkap"></svg></div></div>
+    </div>
+  </details>
+</section>
+
+<style>
+.ex .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,48px);max-width:1240px}
+@media(max-width:760px){.ex .cols{grid-template-columns:minmax(0,1fr)}}
+.ex h2{font-size:24px;margin:0 0 10px}.ex h3{font:600 16px "Space Grotesk",Inter,sans-serif;margin:18px 0 4px}.ex p{max-width:68ch}
+.eq{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:4px 14px;margin:10px 0;overflow-x:auto;overflow-y:hidden}
+.ex .katex{font-size:1.06em}.eq .katex-display{margin:.6em 0}
+</style>
+<section class="band ex">
+  <div class="cols">
+    <div>
+      <h2>The hidden physics</h2>
+      <p>A conformation \(X\) of a chain of \(N\) residues is a self-avoiding walk on the square lattice. Its energy given the sequence \(s\) has three terms, each driven by local composition:</p>
+      <div class="eq">\[ E(X \mid s) = \sum_{\substack{i<j\\ \text{contact}}} \varepsilon\big(c_3(i), c_3(j)\big) + \sum_{i=2}^{N-1} \tau\big(c_5(i), t_i\big) + \sum_{i=1}^{N} \kappa\big(c_3(i), n_i\big) \]</div>
+      <p>Here \(c_3(i)\) is the triplet \((s_{i-1}, s_i, s_{i+1})\), \(c_5(i)\) the five-residue window, \(t_i \in \{\text{straight}, \text{left}, \text{right}\}\) the move at residue \(i\), and \(n_i\) its number of non-bonded lattice contacts. Ends are padded with a third symbol, so terminal residues behave differently.</p>
+      <h3>Why multi-body</h3>
+      <p>The contact energy between two residues depends on six residues, not two; the turn preference on five; and the burial term makes the value of a contact depend on the other contacts of the same residue. A simple pair potential like the HP model would be easier to read off the data. This field is a random low-rank matrix plus noise over the contexts, with random turn and burial tables, all drawn from the seed.</p>
+      <h3>Exact native folds</h3>
+      <p>For \(N \le 14\) every conformation can be listed: with the first bond fixed along \(+x\), there are 30,073 for \(N = 12\) and 220,375 for \(N = 14\). The native fold is the exact minimum. Mirror images are distinct, because left and right turns have different energies, so the fold is defined up to translation and rotation only.</p>
+    </div>
+    <div>
+      <h2>What makes a protein here</h2>
+      <h3>Unique and stable</h3>
+      <p>Most random sequences have several conformations of nearly equal energy, like intrinsically disordered chains. A sequence enters the dataset only if its native fold beats every other conformation by the minimum gap. The Boltzmann probability of the native,</p>
+      <div class="eq">\[ p_{\text{nat}}(T) = \frac{e^{-E(X_{\text{nat}} \mid s)/T}}{\sum_X e^{-E(X \mid s)/T}} \]</div>
+      <p>measures how stable it is: a large gap and few competing folds give a high folding temperature.</p>
+      <h3>What comes next</h3>
+      <p>AlphaFold does not learn from single sequences: its main input is a multiple sequence alignment, whose co-varying columns reveal contacts. The natural next step is to evolve each protein under the hidden rules, accepting mutations only while the fold is kept, to produce families with realistic coevolution. Then the model: an Evoformer-like trunk producing pair representations, a structure module placing residues on the lattice (or off it), and a loss comparing predicted and native distances.</p>
+    </div>
+  </div>
+</section>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.ex'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const F={seed:1,sc:1.5,sb:0.4,su:0.4},D={N:12,ns:600,fa:0.5,gp:0.3};
+const DX=[1,0,-1,0],DY=[0,1,0,-1],TN=['straight','left','right'];
+let FF=null,ENUM={},cur=null,data=null,genBusy=false;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(u===0)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+
+// ---------- every self-avoiding walk with the first bond along +x ----------
+function enumerate(N){if(ENUM[N])return ENUM[N];
+  const turns=[],cOff=[0],cI=[],cJ=[],dirs=new Int8Array(N),occ=new Map(),xs=new Int16Array(N),ys=new Int16Array(N),key=(x,y)=>(x+64)*256+(y+64);
+  occ.set(key(0,0),0);xs[1]=1;occ.set(key(1,0),1);dirs[0]=0;
+  const rec=k=>{if(k===N-1){const t=new Uint8Array(N-2);for(let i=1;i<N-1;i++){const d=(dirs[i]-dirs[i-1]+4)%4;t[i-1]=d===0?0:d===1?1:2}turns.push(t);
+      for(let i=0;i<N;i++)for(let q=0;q<4;q++){const j=occ.get(key(xs[i]+DX[q],ys[i]+DY[q]));if(j!==undefined&&j>i+1){cI.push(i);cJ.push(j)}}cOff.push(cI.length);return}
+    for(let d=0;d<4;d++){if((d+2)%4===dirs[k-1])continue;const x=xs[k]+DX[d],y=ys[k]+DY[d],kk=key(x,y);if(occ.has(kk))continue;xs[k+1]=x;ys[k+1]=y;dirs[k]=d;occ.set(kk,k+1);rec(k+1);occ.delete(kk)}};
+  if(N>2)rec(1);else{turns.push(new Uint8Array(0));cOff.push(0)}
+  const nc=turns.length,T=new Uint8Array(nc*(N-2));turns.forEach((t,c)=>T.set(t,c*(N-2)));
+  return ENUM[N]={N,nc,T,cOff:Int32Array.from(cOff),cI:Uint8Array.from(cI),cJ:Uint8Array.from(cJ)}}
+function coords(E,c){const N=E.N,p=[[0,0],[1,0]];let d=0;for(let i=0;i<N-2;i++){const t=E.T[c*(N-2)+i];d=(d+(t===1?1:t===2?3:0))%4;const l=p[p.length-1];p.push([l[0]+DX[d],l[1]+DY[d]])}return p.slice(0,N)}
+const contacts=(E,c)=>{const o=[];for(let q=E.cOff[c];q<E.cOff[c+1];q++)o.push([E.cI[q],E.cJ[q]]);return o};
+
+// ---------- the hidden force field ----------
+function makeFF(){const r=mulberry(F.seed*9973+17),v=Array.from({length:27},()=>[gauss(r),gauss(r)]);
+  const eps=new Float64Array(27*27);for(let a=0;a<27;a++)for(let b=a;b<27;b++){const e=-F.sc*(v[a][0]*v[b][0]+0.5*v[a][1]*v[b][1])+0.3*F.sc*gauss(r);eps[a*27+b]=e;eps[b*27+a]=e}
+  const tau=new Float64Array(243*3);for(let c=0;c<243;c++)for(let t=0;t<3;t++)tau[c*3+t]=F.sb*gauss(r);
+  const kap=new Float64Array(27*4);for(let c=0;c<27;c++){const b=gauss(r);for(let n=0;n<4;n++)kap[c*4+n]=F.su*(b*n+0.5*gauss(r)*(n>=2?1:0))}
+  FF={eps,tau,kap}}
+const sym=v=>v===0?'A':v===1?'B':'·';
+function ctx(seq){const N=seq.length,g=i=>i<0||i>=N?2:seq[i],c3=new Uint8Array(N),c5=new Uint8Array(N);
+  for(let i=0;i<N;i++){c3[i]=g(i-1)*9+g(i)*3+g(i+1);c5[i]=g(i-2)*81+g(i-1)*27+g(i)*9+g(i+1)*3+g(i+2)}return{c3,c5}}
+function energies(E,seq){const N=E.N,{c3,c5}=ctx(seq),out=new Float64Array(E.nc),nc=new Uint8Array(N);
+  const tt=new Float64Array(Math.max(0,(N-2)*3));for(let i=1;i<N-1;i++)for(let t=0;t<3;t++)tt[(i-1)*3+t]=FF.tau[c5[i]*3+t];
+  const ep=new Float64Array(N*N);for(let i=0;i<N;i++)for(let j=0;j<N;j++)ep[i*N+j]=FF.eps[c3[i]*27+c3[j]];
+  const kp=new Float64Array(N*4);for(let i=0;i<N;i++)for(let n=0;n<4;n++)kp[i*4+n]=FF.kap[c3[i]*4+n];
+  for(let c=0;c<E.nc;c++){let e=0;const o=c*(N-2);for(let i=0;i<N-2;i++)e+=tt[i*3+E.T[o+i]];nc.fill(0);
+    for(let q=E.cOff[c];q<E.cOff[c+1];q++){const i=E.cI[q],j=E.cJ[q];e+=ep[i*N+j];nc[i]++;nc[j]++}
+    for(let i=0;i<N;i++)e+=kp[i*4+nc[i]];out[c]=e}
+  return out}
+function terms(E,seq,c){const N=E.N,{c3,c5}=ctx(seq);let ec=0,eb=0,eu=0;const nc=new Uint8Array(N);
+  for(let i=1;i<N-1;i++)eb+=FF.tau[c5[i]*3+E.T[c*(N-2)+i-1]];
+  for(let q=E.cOff[c];q<E.cOff[c+1];q++){const i=E.cI[q],j=E.cJ[q];ec+=FF.eps[c3[i]*27+c3[j]];nc[i]++;nc[j]++}
+  for(let i=0;i<N;i++)eu+=FF.kap[c3[i]*4+nc[i]];return{ec,eb,eu}}
+function fold(seq){const E=enumerate(seq.length),en=energies(E,seq);let b=0,b2=Infinity;
+  for(let c=1;c<E.nc;c++){if(en[c]<en[b]){b2=en[b];b=c}else if(en[c]<b2)b2=en[c]}
+  return{E,en,c:b,e:en[b],gap:b2-en[b]}}
+function pnat(f,T){let z=0;for(let c=0;c<f.en.length;c++)z+=Math.exp(-(f.en[c]-f.e)/T);return 1/z}
+const parse=s=>Array.from(s.toUpperCase()).filter(ch=>ch==='A'||ch==='B').map(ch=>ch==='A'?0:1);
+const str=seq=>seq.map(v=>v?'B':'A').join('');
+
+// ---------- drawing ----------
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function foldSVG(p,seq,ctc,W,H,opt={}){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;p.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+  const pad=opt.pad??1,sc=Math.min(W/(x1-x0+2*pad),H/(y1-y0+2*pad)),ox=W/2-(x0+x1)/2*sc,oy=H/2+(y0+y1)/2*sc,P=q=>[ox+q[0]*sc,oy-q[1]*sc];let h='';
+  if(opt.grid){for(let x=Math.floor(x0-pad);x<=x1+pad;x++)h+=`<line x1="${P([x,0])[0]}" x2="${P([x,0])[0]}" y1="0" y2="${H}" stroke="var(--grid)"/>`;for(let y=Math.floor(y0-pad);y<=y1+pad;y++)h+=`<line y1="${P([0,y])[1]}" y2="${P([0,y])[1]}" x1="0" x2="${W}" stroke="var(--grid)"/>`}
+  if(ctc)h+=ctc.map(([i,j,e])=>{const a=P(p[i]),b=P(p[j]);return`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(${e===undefined||e<0?'--ok':'--bad'})" stroke-width="${opt.cw||2}" stroke-dasharray="${opt.cw?3:5} ${opt.cw?2:4}"/>`}).join('');
+  const pts=p.map(P);h+=`<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="${opt.bw||4}" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".55"/>`;
+  const r=sc*(opt.rr||0.3);h+=pts.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${r}" fill="var(${seq[i]?'--B':'--A'})" stroke="var(--bg)" stroke-width="1.5"/>`).join('');
+  h+=`<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="${r+3}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if(opt.labels)h+=pts.map((q,i)=>`<text x="${q[0]}" y="${q[1]+4}" text-anchor="middle" style="fill:#fff;stroke:none;font-weight:600;font-size:${Math.max(9,Math.min(13,r))}px">${i+1}</text>`).join('');
+  return h}
+function drawFold(){const s=$('fig'),W=s.clientWidth,H=s.clientHeight;if(!W||!cur)return;const f=cur.f,p=coords(f.E,f.c),{c3}=ctx(cur.seq);
+  const ctc=contacts(f.E,f.c).map(([i,j])=>[i,j,FF.eps[c3[i]*27+c3[j]]]);s.innerHTML=foldSVG(p,cur.seq,ctc,W,H,{grid:true,labels:true,pad:1.2});
+  const t=terms(f.E,cur.seq,f.c);
+  $('vals').innerHTML=`<span>native energy</span><b>${f.e.toFixed(2)}</b><span>contacts</span><b>${t.ec.toFixed(2)}</b><span>bending</span><b>${t.eb.toFixed(2)}</b><span>burial</span><b>${t.eu.toFixed(2)}</b><span>gap</span><b style="color:var(${f.gap>=D.gp?'--ok':'--bad'})">${f.gap.toFixed(2)}</b>`}
+function axes(W,H,m,xs,ys,xl,yl){let h='';xs.forEach(([v,x])=>h+=`<text x="${x}" y="${H-m.b+18}" text-anchor="middle">${v}</text>`);ys.forEach(([v,y])=>h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v}</text>`);
+  h+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;if(yl)h+=`<text x="${m.l}" y="${m.t-4}">${yl}</text>`;return h}
+function drawDOS(){const s=$('dos'),W=s.clientWidth,H=s.clientHeight;if(!W||!cur)return;const en=cur.f.en,e0=cur.f.e;let lo=e0,hi=-Infinity;for(const v of en)hi=Math.max(hi,v);
+  const nb=60,bw=(hi-lo)/nb||1,cnt=new Array(nb).fill(0);for(const v of en)cnt[Math.min(nb-1,Math.floor((v-lo)/bw))]++;
+  const m={l:52,r:12,t:20,b:40},mx=Math.log10(Math.max(...cnt)+1),sx=v=>m.l+(v-lo)/(hi-lo||1)*(W-m.l-m.r),sy=c=>H-m.b-Math.log10(c+1)/mx*(H-m.t-m.b);
+  let h=axes(W,H,m,[lo,(lo+hi)/2,hi].map(v=>[v.toFixed(1),sx(v)]),[0,1,2,3,4,5].filter(k=>k<=mx).map(k=>[10**k,sy(10**k-1)]),'energy E(X | s)','conformations (log scale)');
+  h+=cnt.map((c,k)=>c?`<rect x="${sx(lo+k*bw)}" y="${sy(c)}" width="${Math.max(1,(W-m.l-m.r)/nb-1)}" height="${H-m.b-sy(c)}" fill="var(--truth,#9aa0b0)" fill-opacity=".7"/>`:'').join('');
+  h+=`<line x1="${sx(e0)}" x2="${sx(e0)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--cob)" stroke-width="2.5"/><text x="${sx(e0)+6}" y="${m.t+14}" style="fill:var(--cob)">native</text>`;
+  h+=`<line x1="${sx(e0+cur.f.gap)}" x2="${sx(e0+cur.f.gap)}" y1="${m.t+20}" y2="${H-m.b}" stroke="var(--B)" stroke-width="2" stroke-dasharray="4 3"/><text x="${sx(e0+cur.f.gap)+6}" y="${m.t+34}" style="fill:var(--B)">second</text>`;
+  s.innerHTML=h}
+function drawPT(){const s=$('pT'),W=s.clientWidth,H=s.clientHeight;if(!W||!cur)return;const m={l:44,r:12,t:16,b:40},Ts=[];for(let T=0.05;T<=2.0001;T+=0.05)Ts.push(T);
+  const ps=Ts.map(T=>pnat(cur.f,T)),sx=T=>m.l+(T-0.05)/1.95*(W-m.l-m.r),sy=p=>H-m.b-p*(H-m.t-m.b);
+  let h=axes(W,H,m,[0.5,1,1.5,2].map(T=>[T,sx(T)]),[0,0.5,1].map(p=>[p,sy(p)]),'temperature T','');
+  h+=`<polyline points="${Ts.map((T,i)=>sx(T)+','+sy(ps[i])).join(' ')}" fill="none" stroke="var(--cob)" stroke-width="2.5"/>`;
+  let Tf=null;for(let i=1;i<Ts.length;i++)if(ps[i-1]>=0.5&&ps[i]<0.5){Tf=Ts[i-1]+(ps[i-1]-0.5)/(ps[i-1]-ps[i])*0.05;break}
+  if(Tf)h+=`<line x1="${sx(Tf)}" x2="${sx(Tf)}" y1="${sy(0.5)}" y2="${H-m.b}" stroke="var(--bad)" stroke-dasharray="4 3"/><text x="${sx(Tf)+6}" y="${sy(0.5)-6}" style="fill:var(--bad)">T_f ≈ ${Tf.toFixed(2)}</text>`;
+  else if(ps[0]<0.5)h+=`<text x="${(m.l+W-m.r)/2}" y="${m.t+16}" text-anchor="middle">never above one half: not a stable fold</text>`;
+  cur.Tf=Tf;s.innerHTML=h}
+function drawNums(){if(!cur)return;const f=cur.f,nC=f.E.cOff[f.c+1]-f.E.cOff[f.c];let mxC=0;for(let c=0;c<f.E.nc;c++)mxC=Math.max(mxC,f.E.cOff[c+1]-f.E.cOff[c]);
+  let near=0;for(const v of f.en)if(v-f.e<0.5)near++;
+  const rows=[['Length / conformations',`${f.E.N} / ${f.E.nc.toLocaleString('en')}`],['Native contacts (maximum)',`${nC} (${mxC})`],['Energy gap',f.gap.toFixed(3)],
+    ['Conformations within 0.5 of native',String(near)],['p_nat at T = 0.5',pnat(f,0.5).toFixed(3)],['Folding temperature T_f',cur.Tf?cur.Tf.toFixed(2):'–'],['Verdict',f.gap>=D.gp?'<span style="color:var(--ok)">foldable</span>':'<span class="warn">no unique fold</span>']];
+  $('nums').innerHTML=rows.map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('')}
+function setSeq(seq){if(seq.length<6||seq.length>14){$('seqnote').textContent='Use 6 to 14 residues.';return}
+  cur={seq,f:fold(seq)};$('seq').value=str(seq);$('seqnote').textContent=`${seq.length} residues, ${seq.filter(v=>!v).length} A, ${seq.filter(v=>v).length} B`;drawAll()}
+function drawAll(){drawFold();drawDOS();drawPT();drawNums()}
+
+// ---------- dataset ----------
+function generate(){if(genBusy)return;genBusy=true;$('gen').disabled=true;const N=D.N,all=D.ns>=2**N,total=all?2**N:D.ns,E=enumerate(N),r=mulberry(F.seed*131+N*7+Math.round(D.fa*100)),seen=new Set(),recs=[],gaps=[];let tried=0;const t0=performance.now();
+  const chunk=()=>{const tEnd=performance.now()+40;
+    while(tried<total&&performance.now()<tEnd){let seq,k,guard=0;if(all){seq=Array.from({length:N},(_,i)=>(tried>>i)&1);k=str(seq)}else{do{seq=Array.from({length:N},()=>r()<D.fa?0:1);k=str(seq);guard++}while(seen.has(k)&&guard<50);seen.add(k)}tried++;
+      const f=fold(seq);gaps.push(f.gap);if(f.gap>=D.gp)recs.push({seq:k,c:f.c,e:f.e,gap:f.gap,p:pnat(f,0.5)})}
+    $('bar').style.width=(100*tried/total)+'%';$('gstat').textContent=`${tried} of ${total} tried, ${recs.length} foldable`;
+    if(tried<total)setTimeout(chunk,0);else{genBusy=false;$('gen').disabled=false;data={N,E,recs,gaps,tried,all,ms:performance.now()-t0};drawDataset()}};
+  chunk()}
+function drawDataset(){if(!data)return;const {recs,gaps,tried,E}=data,fc=new Map();recs.forEach(r=>fc.set(r.c,(fc.get(r.c)||0)+1));const ranks=[...fc.entries()].sort((a,b)=>b[1]-a[1]);
+  $('dsintro').textContent=`${recs.length} proteins from ${data.all?'all ':''}${tried} ${data.all?'':'random '}sequences of length ${data.N} (${(100*recs.length/tried).toFixed(0)}% foldable), adopting ${fc.size} distinct folds. Generated in ${(data.ms/1000).toFixed(1)} s.`;
+  $('gstat').textContent=`${recs.length} foldable of ${tried}; ${fc.size} distinct folds.`;
+  {const s=$('des'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:40,r:10,t:16,b:40},n=Math.min(ranks.length,40),mx=ranks.length?ranks[0][1]:1,bw=(W-m.l-m.r)/Math.max(n,1),sy=v=>H-m.b-v/mx*(H-m.t-m.b);
+    let h=axes(W,H,m,[[1,m.l+bw/2],[n,m.l+(n-0.5)*bw]],[0,Math.ceil(mx/2),mx].map(v=>[v,sy(v)]),`fold rank (top ${n} of ${ranks.length})`,'sequences');
+    h+=ranks.slice(0,n).map(([c,k],q)=>`<rect x="${m.l+q*bw+1}" y="${sy(k)}" width="${Math.max(1,bw-2)}" height="${H-m.b-sy(k)}" fill="var(--cob)"/>`).join('');s.innerHTML=h}}
+  {const s=$('gaps'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:40,r:10,t:16,b:40},mx=Math.max(...gaps,D.gp*1.5),nb=40,bw=mx/nb,cnt=new Array(nb).fill(0);gaps.forEach(g=>cnt[Math.min(nb-1,Math.floor(g/bw))]++);
+    const cm=Math.max(...cnt),sx=v=>m.l+v/mx*(W-m.l-m.r),sy=v=>H-m.b-v/cm*(H-m.t-m.b);
+    let h=axes(W,H,m,[0,mx/2,mx].map(v=>[v.toFixed(2),sx(v)]),[0,cm].map(v=>[v,sy(v)]),'energy gap','sequences');
+    h+=cnt.map((c,k)=>`<rect x="${sx(k*bw)}" y="${sy(c)}" width="${Math.max(1,(W-m.l-m.r)/nb-1)}" height="${H-m.b-sy(c)}" fill="var(${k*bw>=D.gp?'--ok':'--rule'})"/>`).join('');
+    h+=`<line x1="${sx(D.gp)}" x2="${sx(D.gp)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--bad)" stroke-width="2"/><text x="${sx(D.gp)+6}" y="${m.t+12}" style="fill:var(--bad)">threshold</text>`;s.innerHTML=h}}
+  // gallery: one example per fold, most designable first
+  const ex=ranks.slice(0,48).map(([c,k])=>{const r=recs.find(x=>x.c===c);return{...r,k}});
+  $('gal').innerHTML=ex.map((r,q)=>{const p=coords(E,r.c),seq=parse(r.seq);return`<button data-s="${esc(r.seq)}" aria-label="Show ${esc(r.seq)}"><svg viewBox="0 0 100 100">${foldSVG(p,seq,contacts(E,r.c),100,100,{cw:1,bw:3,rr:0.28,pad:0.8})}</svg>${esc(r.seq)}<small>fold ${q+1} · ${r.k} seq · gap ${r.gap.toFixed(2)}</small></button>`}).join('');
+  writeJSON()}
+function writeJSON(){if(!data)return;const out={description:'Lattice proteins: two-letter alphabet (A,B), 2D square lattice, native folds from a hidden multi-body force field by exact enumeration',
+    lattice:'square 2D, first bond along +x, coordinates are integers',length:data.N,min_gap:D.gp,fraction_A:D.fa,force_field_seed:F.seed,strengths:{contact:F.sc,bending:F.sb,burial:F.su},n_tried:data.tried,
+    proteins:data.recs.map((r,i)=>({id:i,sequence:r.seq,coords:coords(data.E,r.c),contacts:contacts(data.E,r.c),energy:+r.e.toFixed(4),gap:+r.gap.toFixed(4),p_native_T05:+r.p.toFixed(4),fold_id:r.c}))};
+  if($('incFF').checked)out.hidden_force_field={contexts:'triplet index = 9*s[i-1]+3*s[i]+s[i+1], window index = 81*s[i-2]+27*s[i-1]+9*s[i]+3*s[i+1]+s[i+2], with A=0, B=1, chain end=2',
+    epsilon_27x27:Array.from(FF.eps,v=>+v.toFixed(4)),tau_243x3_straight_left_right:Array.from(FF.tau,v=>+v.toFixed(4)),kappa_27x4:Array.from(FF.kap,v=>+v.toFixed(4))};
+  $('json').value=JSON.stringify(out)}
+
+// ---------- hidden rules ----------
+const c3name=c=>sym(Math.floor(c/9))+sym(Math.floor(c/3)%3)+sym(c%3);
+function drawRules(){if(!$('reveal').open)return;
+  {const s=$('heps'),W=s.clientWidth,H=s.clientHeight;if(W){const n=27,m={l:44,t:8,r:8,b:44},cs=Math.min((W-m.l-m.r)/n,(H-m.t-m.b)/n),mx=Math.max(...FF.eps.map(Math.abs));let h='';
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++){const v=FF.eps[a*27+b];h+=`<rect x="${m.l+b*cs}" y="${m.t+a*cs}" width="${cs}" height="${cs}" fill="var(${v<0?'--cob':'--bad'})" fill-opacity="${(Math.abs(v)/mx).toFixed(2)}"><title>${c3name(a)} – ${c3name(b)}: ${v.toFixed(2)}</title></rect>`}
+    for(let a=0;a<n;a+=3)h+=`<text x="${m.l-4}" y="${m.t+(a+0.7)*cs}" text-anchor="end" class="mono" style="font-size:11px">${c3name(a)}</text>`;
+    h+=`<text x="${m.l}" y="${H-8}">hover a cell for its two contexts and energy</text>`;s.innerHTML=h}}
+  {const s=$('htau'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:44,t:8,r:8,b:44},cs=Math.min((W-m.l-m.r)/27,(H-m.t-m.b)/9),col=['--ink','--cob','--B'];let h='';
+    for(let c=0;c<243;c++){const row=Math.floor(c/27),cl=c%27,t=[0,1,2].map(k=>FF.tau[c*3+k]),b=t.indexOf(Math.min(...t)),sorted=t.slice().sort((x,y)=>x-y),str=Math.min(1,(sorted[1]-sorted[0])/(F.sb||1));
+      h+=`<rect x="${m.l+cl*cs}" y="${m.t+row*cs}" width="${cs-1}" height="${cs-1}" fill="var(${col[b]})" fill-opacity="${(0.15+0.85*str).toFixed(2)}"><title>${sym(Math.floor(c/81))}${sym(Math.floor(c/27)%3)}[${sym(Math.floor(c/9)%3)}]${sym(Math.floor(c/3)%3)}${sym(c%3)}: prefers ${TN[b]}</title></rect>`}
+    for(let rw=0;rw<9;rw++)h+=`<text x="${m.l-4}" y="${m.t+(rw+0.7)*cs}" text-anchor="end" class="mono" style="font-size:11px">${sym(Math.floor(rw/3))}${sym(rw%3)}</text>`;
+    h+=`<text x="${m.l}" y="${H-24}" style="fill:var(--ink)">■ straight</text><text x="${m.l+80}" y="${H-24}" style="fill:var(--cob)">■ left</text><text x="${m.l+140}" y="${H-24}" style="fill:var(--B)">■ right</text><text x="${m.l}" y="${H-6}">hover a cell for its window</text>`;s.innerHTML=h}}
+  {const s=$('hkap'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:44,t:22,r:8,b:30},ch=(H-m.t-m.b)/27,cw=(W-m.l-m.r)/4,mx=Math.max(...FF.kap.map(Math.abs))||1;let h='';
+    for(let n=0;n<4;n++)h+=`<text x="${m.l+(n+0.5)*cw}" y="${m.t-6}" text-anchor="middle">${n} contacts</text>`;
+    for(let c=0;c<27;c++){for(let n=0;n<4;n++){const v=FF.kap[c*4+n];h+=`<rect x="${m.l+n*cw}" y="${m.t+c*ch}" width="${cw-1}" height="${ch-1}" fill="var(${v<0?'--cob':'--bad'})" fill-opacity="${(Math.abs(v)/mx).toFixed(2)}"><title>${c3name(c)}, ${n} contacts: ${v.toFixed(2)}</title></rect>`}
+      if(ch>=10)h+=`<text x="${m.l-4}" y="${m.t+(c+0.8)*ch}" text-anchor="end" class="mono" style="font-size:10px">${c3name(c)}</text>`}
+    s.innerHTML=h}}}
+
+// ---------- controls ----------
+function labels(){$('ffsV').textContent=F.seed;$('scV').textContent=F.sc.toFixed(1);$('sbV').textContent=F.sb.toFixed(2);$('suV').textContent=F.su.toFixed(2);
+  $('NV').textContent=D.N;const tot=2**D.N;$('nsV').textContent=D.ns>=tot?`all ${tot.toLocaleString('en')}`:D.ns;$('nsnote').textContent=D.ns>=tot?'Every possible sequence of this length: the full sequence space.':`Random sequences out of ${tot.toLocaleString('en')} possible. Push the slider to the end to take them all.`;$('fa').disabled=D.ns>=tot;$('faV').textContent=Math.round(D.fa*100)+'%';$('gpV').textContent=D.gp.toFixed(2);
+  const counts={8:'1,067',9:'2,915',10:'4,067',11:'11,107',12:'30,073',13:'81,595',14:'220,375'};$('Nnote').textContent=`${counts[D.N]||''} conformations to score per sequence${D.N>=14?' (about 15 ms each)':''}.`}
+function randomFoldable(){const N=cur?cur.seq.length:D.N,r=Math.random;for(let k=0;k<200;k++){const seq=Array.from({length:N},()=>r()<D.fa?0:1),f=fold(seq);if(f.gap>=D.gp){cur={seq,f};$('seq').value=str(seq);$('seqnote').textContent=`${N} residues, found after ${k+1} tries`;drawAll();return}}
+  $('seqnote').textContent='No foldable sequence found in 200 tries: lower the gap or change the field.'}
+let deb=null;const ffChange=()=>{clearTimeout(deb);deb=setTimeout(()=>{makeFF();if(cur)setSeq(cur.seq);drawRules();if(data){data=null;$('gal').innerHTML='';$('json').value='';$('dsintro').textContent='The force field changed: generate the dataset again.';$('des').innerHTML='';$('gaps').innerHTML=''}},120)};
+[['ffs','seed'],['sc','sc'],['sb','sb'],['su','su']].forEach(([id,k])=>$(id).addEventListener('input',e=>{F[k]=+e.target.value;labels();ffChange()}));
+[['N','N'],['ns','ns'],['fa','fa'],['gp','gp']].forEach(([id,k])=>$(id).addEventListener('input',e=>{D[k]=+e.target.value;labels();if(k==='gp'&&cur){drawNums();drawFold()}}));
+$('seq').addEventListener('input',e=>{const s=parse(e.target.value);if(s.length>=6&&s.length<=14){cur={seq:s,f:fold(s)};$('seqnote').textContent=`${s.length} residues`;drawAll()}else $('seqnote').textContent='Use 6 to 14 letters A or B.'});
+$('rnd').addEventListener('click',randomFoldable);
+$('mut').addEventListener('click',()=>{if(!cur)return;const s=cur.seq.slice(),i=(Math.random()*s.length)|0;s[i]=1-s[i];setSeq(s);$('seqnote').textContent=`Residue ${i+1} mutated to ${s[i]?'B':'A'}`});
+$('gen').addEventListener('click',generate);
+$('incFF').addEventListener('change',writeJSON);
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('json').value);$('copy').textContent='Copied'}catch(e){$('json').select();$('copy').textContent='Select and copy (Ctrl/Cmd+C)'}setTimeout(()=>$('copy').textContent='Copy JSON',2000)});
+$('gal').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setSeq(parse(b.dataset.s));window.scrollTo({top:0,behavior:'smooth'})}});
+$('reveal').addEventListener('toggle',drawRules);
+const ro=new ResizeObserver(()=>{drawAll();if(data)drawDataset();drawRules()});['fig','dos','pT','des','gaps','heps'].forEach(id=>ro.observe($(id)));
+makeFF();labels();setSeq(parse($('seq').value));
+}
+</script>
+</body>
+</html>

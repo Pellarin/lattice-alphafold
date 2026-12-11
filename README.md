@@ -1,10 +1,13 @@
-# Lattice AlphaFold Playground
+# Lattice AlphaFold
 
-A teaching toy: a miniature AlphaFold trained on a hidden 2D lattice protein universe, running entirely in your browser.
-Type any 12-letter sequence of A and B, build an MSA from the sequence database, and watch the network predict a fold
-with its pLDDT and PAE. Then reveal the hidden ground truth and see whether the prediction was right.
+A teaching toy in three interactive pages: a hidden 2D lattice protein universe, a miniature AlphaFold trained on it,
+and that network running in your browser. Everything runs client-side; no server is needed.
 
-**Live page:** https://pellarin.github.io/lattice-alphafold/
+| Step | Page | What it shows |
+|---|---|---|
+| 1 | [Lattice Protein Universe](https://pellarin.github.io/lattice-alphafold/universe.html) | The hidden force field and the training set |
+| 2 | [Inside a Lattice AlphaFold](https://pellarin.github.io/lattice-alphafold/inside.html) | The trained model and its internals for test proteins (first model, without PAE) |
+| 3 | [Fold your own sequence](https://pellarin.github.io/lattice-alphafold/) | Inference: type any 12-letter sequence of A and B, build an MSA from the sequence database, and get a predicted fold with its pLDDT and PAE. Then reveal the hidden ground truth and check whether the prediction was right |
 
 ![Workflow of the lattice AlphaFold](docs/workflow.svg)
 
@@ -60,8 +63,12 @@ In the browser, the forward pass is a plain JavaScript port of the PyTorch model
 ## Repository layout
 
 ```
-docs/                     the web page (served by GitHub Pages)
-  index.html              page and inference engine, self-contained
+docs/                     the web pages (served by GitHub Pages)
+  universe.html           step 1: hidden force field, exact folding and training set (self-contained)
+  inside.html             step 2: the trained model and its internals
+  viewer.json             step 2 data: test-set results and network internals of the first models
+  index.html              step 3: the playground, with its inference engine
+  workflow.svg            the diagram above
   msa_pae.weights.json    MSA network weights (float32, base64)
   single_pae.weights.json single-sequence network weights
   msa_pae.json, single_pae.json   weight manifests (offset and shape of each tensor)
@@ -78,9 +85,9 @@ pipeline/                 everything needed to rebuild docs/ from scratch
   engine.js, check.js     JavaScript forward pass and its check against PyTorch
 ```
 
-## Running the page locally
+## Running the pages locally
 
-The page loads its weights with `fetch`, which browsers block for files opened directly from disk. Serve the folder instead:
+Steps 2 and 3 load their data with `fetch`, which browsers block for files opened directly from disk. Serve the folder instead:
 
 ```
 cd docs
@@ -106,6 +113,10 @@ python export_web.py         # weights, test metrics, calibration, reference out
 node check.js work/web       # JavaScript forward pass against PyTorch
 python publish.py            # copy into ../docs
 ```
+
+This rebuilds the data of steps 1 and 3; step 1 generates its own universe in the browser from the same seed.
+`docs/viewer.json` (step 2) comes from the first pair of networks (MSA and single-sequence), trained with an earlier
+version of `af_model.py` that had no PAE head. It is kept as a fixed file, and the current code cannot load those two networks.
 
 The dataset and database are deterministic. The force field is generated from a fixed seed (`seed: 1`) in `core.js`, so the
 same hidden universe is rebuilt every time. Change the seed or the strengths of the energy terms in `gen.js` and `gen_db.js` to

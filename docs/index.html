@@ -19,6 +19,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .note{font-size:13px;color:var(--mute);line-height:1.4}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
@@ -30,7 +31,8 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 </style>
 <header class="strip">
   <h1>Fold your own sequence</h1>
-  <p>A miniature AlphaFold, trained on a hidden 2D lattice protein universe and running in your browser. Type any 12-residue sequence of A and B. The network builds a structure from the sequence and its multiple sequence alignment, and reports how much to trust it: pLDDT per residue and the predicted aligned error between residues. Then reveal what the hidden physics says.</p>
+  <p>Step 3: the trained lattice AlphaFold, running in your browser. Type any 12-residue sequence of A and B. The network builds a structure from the sequence and its multiple sequence alignment, and reports how much to trust it: pLDDT per residue and the predicted aligned error between residues. Then reveal what the hidden physics says.</p>
+<nav class="steps" aria-label="Lattice AlphaFold series"><a href="universe.html">1 · The universe</a><a href="inside.html">2 · Inside the network</a><a href="index.html" aria-current="page">3 · Playground</a></nav>
 </header>
 
 <style>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a Lattice AlphaFold</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b10,#e8ebf5);--mute:light-dark(#5b6070,#9aa1b5);--rule:light-dark(#dfe3ee,#232a40);--zone:light-dark(#eef2ff,#111830);--cob:light-dark(#1240e0,#6f8dff);--A:light-dark(#1240e0,#6f8dff);--B:light-dark(#d98a00,#f0b13a);--ok:light-dark(#0f8a7a,#3fd1b9);--bad:light-dark(#e2401b,#ff6a45);--grid:light-dark(#e8ebf3,#1a2036);--truth:light-dark(#9aa0b0,#59607a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.note{font-size:13px;color:var(--mute);line-height:1.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+
+<style>
+.strip{background:var(--cob);color:#fff;padding:18px max(4vw,16px)}
+.strip h1{font-size:clamp(26px,3.4vw,40px);font-weight:600;max-width:30ch;text-wrap:balance}
+.strip p{margin:6px 0 0;max-width:82ch;opacity:.9;font-size:15px}
+</style>
+<header class="strip">
+  <h1>Inside a lattice AlphaFold</h1>
+  <p>Step 2: a small AlphaFold, trained on the toy protein universe. It reads a multiple sequence alignment, builds an MSA representation and a pair representation in Evoformer blocks, takes a single representation from the first MSA row, and places the residues with a structure module of invariant point attention, recycling its own output. It never sees the hidden force field, and the test folds were never seen in training.</p>
+<nav class="steps" aria-label="Lattice AlphaFold series"><a href="universe.html">1 · The universe</a><a href="inside.html" aria-current="page">2 · Inside the network</a><a href="index.html">3 · Playground</a></nav>
+</header>
+
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:860px){.res{grid-template-columns:minmax(0,1fr)}}
+.res h2{font-size:clamp(24px,2.6vw,32px);max-width:24ch;text-wrap:balance;margin-bottom:8px}
+.res>div>p{margin:0 0 14px;color:var(--mute);max-width:66ch}
+.mtab{width:100%;border-collapse:collapse;font-size:14px}
+.mtab th,.mtab td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.mtab th:first-child,.mtab td:first-child{text-align:left;white-space:normal}
+.mtab th{font-weight:600;color:var(--mute);font-size:13px}
+.mtab td b{font-variant-numeric:tabular-nums}
+.bar{display:inline-block;height:8px;border-radius:2px;background:var(--cob);vertical-align:middle;margin-right:6px}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.minis .fig{min-height:200px;border:1px solid var(--rule);border-radius:6px}
+.minis h3{font-size:15px;margin:0 0 4px}
+</style>
+<section class="band res" id="results">
+  <div>
+    <h2 id="headline">Loading the trained model's results…</h2>
+    <p id="sub"></p>
+    <div style="overflow-x:auto"><table class="mtab" id="mtab"></table></div>
+    <p class="note" id="mnote"></p>
+  </div>
+  <div class="minis">
+    <div><h3>Training</h3><div class="fig"><svg id="hist"></svg></div><p class="note">Exact folds recovered on the validation folds during training.</p></div>
+    <div><h3>Recycling</h3><div class="fig"><svg id="rec"></svg></div><p class="note">Test accuracy with 0 to 3 extra passes through the network.</p></div>
+    <div><h3>MSA depth</h3><div class="fig"><svg id="dep"></svg></div><p class="note">Test accuracy of the same trained model given 1 to 32 MSA rows.</p></div>
+  </div>
+</section>
+
+<style>
+.ex{background:var(--zone)}
+.ex h2{font-size:24px;margin-bottom:6px}.ex>p{margin:0 0 12px;color:var(--mute);max-width:84ch}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scroll-snap-type:x mandatory}
+.pick button{flex:none;scroll-snap-align:start;font:600 13px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.pick button[aria-pressed=true]{border-color:var(--cob);box-shadow:inset 0 0 0 2px var(--cob)}
+.pick button i{font-style:normal;margin-left:6px}
+.exg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,2.5vw,28px);align-items:start}
+@media(max-width:900px){.exg{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:14px}
+.card h3{font-size:16px;margin:0 0 4px}.card p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.card .fig.big{min-height:clamp(320px,48vh,520px)}
+.ctrl{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;margin:6px 0}
+.ctrl label{display:flex;gap:8px;align-items:center}
+.ctrl input[type=range]{width:160px;height:32px;accent-color:var(--cob)}
+.ctrl b{font-variant-numeric:tabular-nums;color:var(--cob)}
+.ctrl input[type=checkbox]{width:18px;height:18px;accent-color:var(--cob)}
+button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--cob);background:var(--cob);color:#fff;cursor:pointer}
+.reps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.reps{grid-template-columns:minmax(0,1fr)}}
+.reps .fig{min-height:190px}
+.msa{font:13px/1.35 "JetBrains Mono",monospace;overflow-x:auto;white-space:pre}
+.msa .a{color:var(--A);font-weight:600}.msa .b{color:var(--B);font-weight:600}.msa .q{background:var(--zone)}
+.kv{display:grid;grid-template-columns:auto auto;font-size:14px}.kv div{padding:4px 0;border-bottom:1px solid var(--rule)}.kv div:nth-child(even){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+</style>
+<section class="band ex" id="explorer">
+  <h2>One test protein, through the network</h2>
+  <p>Pick a held-out protein (✓ folded exactly after snapping to the lattice, ✗ not). Step through the recycles and the structure module's layers to watch the fold being built; the panels on the right show the representations it was built from.</p>
+  <div class="pick" id="pick" role="group" aria-label="Test proteins"></div>
+  <div class="exg">
+    <div class="card">
+      <h3 id="sTitle">Structure module</h3>
+      <p>Predicted residue positions (frame origins) after each layer of invariant point attention, superposed on the native fold (grey). Bead colour is the predicted confidence, pLDDT.</p>
+      <div class="ctrl">
+        <label for="rc">Recycle <b id="rcV">3</b><input type="range" id="rc" min="0" max="3" step="1" value="3"></label>
+        <label for="ly">Layer <b id="lyV">4</b><input type="range" id="ly" min="1" max="4" step="1" value="4"></label>
+        <button class="play" id="play">Play</button>
+      </div>
+      <div class="ctrl"><label><input type="checkbox" id="showSnap"> snapped lattice fold</label><label><input type="checkbox" id="showSingle"> single-sequence model</label><label><input type="checkbox" id="showFrames" checked> residue frames</label></div>
+      <div class="fig big"><svg id="struct"></svg></div>
+      <div class="kv" id="kv"></div>
+    </div>
+    <div>
+      <div class="card"><h3>MSA</h3><p>The first 16 sequences of the alignment; row 1 is the query. Depth is the number of fold-compatible sequences found.</p><div class="msa" id="msa"></div></div>
+      <div class="card" style="margin-top:12px"><h3>Representations</h3><p id="repnote">Each residue (or residue pair) coloured by the first three principal components of its feature vector, for the recycle chosen on the left.</p>
+        <div class="reps">
+          <div><div class="fig"><svg id="zmap"></svg></div><p class="note">Pair representation z (L × L × 32)</p></div>
+          <div><div class="fig"><svg id="cmap"></svg></div><p class="note">Distogram: P(contact) above the diagonal, native contacts below</p></div>
+          <div><div class="fig"><svg id="covm"></svg></div><p class="note">MSA covariance (APC corrected) above, native contacts below</p></div>
+          <div><div class="fig"><svg id="attn"></svg></div><p class="note">Attention: MSA row attention (last block) above, IPA below</p></div>
+        </div>
+        <div class="fig" style="min-height:96px;margin-top:8px"><svg id="srep"></svg></div><p class="note">Single representations along the chain: MSA row 1 (m₁), and s after the structure module</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.arch .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,48px);max-width:1240px}
+@media(max-width:820px){.arch .cols{grid-template-columns:minmax(0,1fr)}}
+.arch h2{font-size:24px;margin:0 0 10px}.arch h3{font:600 16px "Space Grotesk",Inter,sans-serif;margin:18px 0 4px}.arch p{max-width:68ch}
+.archfig{border:1px solid var(--rule);border-radius:6px;margin:6px 0 18px;overflow-x:auto}
+.archfig svg{display:block;min-width:720px;width:100%;height:auto}
+.eq{background:var(--zone);border:1px solid var(--rule);border-radius:6px;padding:4px 14px;margin:10px 0;overflow-x:auto;overflow-y:hidden}
+.arch .katex{font-size:1.04em}.eq .katex-display{margin:.6em 0}
+</style>
+<section class="band arch">
+  <h2>The architecture, scaled down</h2>
+  <div class="archfig"><svg viewBox="0 0 1000 250" role="img" aria-label="Architecture: MSA and pair representations through Evoformer blocks, single representation into the structure module, heads and recycling">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>
+    <g font-family="Inter" font-size="13">
+      <rect x="10" y="30" width="150" height="70" rx="6" fill="var(--zone)" stroke="var(--rule)"/><text x="85" y="58" text-anchor="middle" style="fill:var(--ink);font-weight:600;stroke:none">MSA</text><text x="85" y="78" text-anchor="middle" style="stroke:none">S × 12, letters A/B</text>
+      <rect x="10" y="140" width="150" height="70" rx="6" fill="var(--zone)" stroke="var(--rule)"/><text x="85" y="168" text-anchor="middle" style="fill:var(--ink);font-weight:600;stroke:none">Query + positions</text><text x="85" y="188" text-anchor="middle" style="stroke:none">relative offsets i − j</text>
+      <rect x="200" y="30" width="130" height="70" rx="6" fill="var(--bg)" stroke="var(--cob)" stroke-width="2"/><text x="265" y="58" text-anchor="middle" style="fill:var(--cob);font-weight:600;stroke:none">m</text><text x="265" y="78" text-anchor="middle" style="stroke:none">S × 12 × 32</text>
+      <rect x="200" y="140" width="130" height="70" rx="6" fill="var(--bg)" stroke="var(--B)" stroke-width="2"/><text x="265" y="168" text-anchor="middle" style="fill:var(--B);font-weight:600;stroke:none">z</text><text x="265" y="188" text-anchor="middle" style="stroke:none">12 × 12 × 32</text>
+      <rect x="370" y="20" width="250" height="200" rx="8" fill="var(--zone)" stroke="var(--rule)"/><text x="495" y="44" text-anchor="middle" style="fill:var(--ink);font-weight:600;stroke:none">Evoformer × 4</text>
+      <text x="390" y="72" style="stroke:none">row attention, biased by z</text><text x="390" y="92" style="stroke:none">column attention</text><text x="390" y="112" style="stroke:none">MSA transition</text>
+      <text x="390" y="142" style="fill:var(--ink);stroke:none">outer product mean  m → z</text><text x="390" y="168" style="stroke:none">triangle update, outgoing</text><text x="390" y="188" style="stroke:none">triangle update, incoming</text><text x="390" y="208" style="stroke:none">pair transition</text>
+      <rect x="660" y="30" width="120" height="70" rx="6" fill="var(--bg)" stroke="var(--cob)" stroke-width="2"/><text x="720" y="58" text-anchor="middle" style="fill:var(--cob);font-weight:600;stroke:none">single s</text><text x="720" y="78" text-anchor="middle" style="stroke:none">row 1 of m</text>
+      <rect x="820" y="30" width="170" height="90" rx="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text x="905" y="56" text-anchor="middle" style="fill:var(--ink);font-weight:600;stroke:none">Structure module</text><text x="905" y="76" text-anchor="middle" style="stroke:none">2D IPA × 4 layers</text><text x="905" y="96" text-anchor="middle" style="stroke:none">frames (θᵢ, tᵢ)</text>
+      <rect x="820" y="150" width="170" height="70" rx="6" fill="var(--bg)" stroke="var(--rule)"/><text x="905" y="176" text-anchor="middle" style="fill:var(--ink);font-weight:600;stroke:none">Heads</text><text x="905" y="196" text-anchor="middle" style="stroke:none">distogram · pLDDT</text>
+      <g stroke="var(--mute)" stroke-width="1.6" fill="none" marker-end="url(#ah)"><path d="M160 65H198"/><path d="M160 175H198"/><path d="M160 175C180 175 180 75 198 75"/><path d="M330 65H368"/><path d="M330 175H368"/><path d="M620 65H658"/><path d="M780 75H818"/><path d="M620 185C720 185 720 100 818 100"/><path d="M620 200H818"/>
+        <path d="M905 30C905 4 300 4 265 28" stroke-dasharray="5 4"/></g>
+      <text x="600" y="14" text-anchor="middle" style="stroke:none">recycling: m₁, z and predicted distances fed back, 0–3 times</text>
+    </g></svg></div>
+  <div class="cols">
+    <div>
+      <h3>Two representations that talk to each other</h3>
+      <p>The MSA representation \(m_{si}\) holds one vector per sequence and position; the pair representation \(z_{ij}\) one per residue pair. In row attention each sequence attends along its own residues, with a bias read from the pair representation, so geometry guides how the MSA is read:</p>
+      <div class="eq">\[ a_{sij}^{h} = \operatorname{softmax}_j\!\left( \frac{q_{si}^{h}\cdot k_{sj}^{h}}{\sqrt{c}} + b_{ij}^{h} \right), \qquad b^{h}_{ij} = w_h^{\mathsf T}\, \mathrm{LN}(z_{ij}) \]</div>
+      <p>Column attention mixes information across sequences at one position. The outer product mean then writes the MSA into the pair representation: co-varying columns become pair features.</p>
+      <div class="eq">\[ z_{ij} \mathrel{+}= W\,\Big[\tfrac{1}{S}\textstyle\sum_s a_{si} \otimes b_{sj}\Big] \]</div>
+      <h3>Triangles</h3>
+      <p>A pair \((i,j)\) is updated from the pairs \((i,k)\) and \((j,k)\) that close a triangle with it. On a lattice this is how the network learns that if \(i\) touches \(k\) and \(k\) touches \(j\), then \(i\) and \(j\) are at most two steps apart.</p>
+      <div class="eq">\[ z_{ij} \mathrel{+}= g_{ij} \odot W\, \mathrm{LN}\Big(\textstyle\sum_k a_{ik} \odot b_{jk}\Big) \]</div>
+    </div>
+    <div>
+      <h3>Structure module in 2D</h3>
+      <p>Each residue carries a frame: a rotation \(R(\theta_i)\) and a position \(t_i\), all starting at the origin. Invariant point attention lets residues attend using the single representation, the pair representation and the distance between points that each residue places in its own frame, so the result does not depend on how the whole structure is rotated or moved:</p>
+      <div class="eq">\[ a_{ij}^{h} = \operatorname{softmax}_j\Big( \tfrac{q_i\cdot k_j}{\sqrt c} + b_{ij} - \tfrac{\gamma_h w_C}{2} \textstyle\sum_p \big\lVert T_i\,\vec q_{ip} - T_j\,\vec k_{jp} \big\rVert^2 \Big) \]</div>
+      <p>After each of the 4 layers every frame is rotated and moved by an update predicted in its own frame.</p>
+      <h3>Training signal</h3>
+      <p>The main loss is the frame-aligned point error: every residue's position is expressed in every residue's frame, for the prediction and the native, and the differences are averaged, clamped at 4 lattice units. It is invariant to global rotation but not to reflection, which matters here because the hidden physics is chiral.</p>
+      <div class="eq">\[ \mathrm{FAPE} = \frac{1}{L^2}\sum_{i,j} \min\!\Big(d_{\text{clamp}},\; \big\lVert T_i^{-1} x_j - T_i^{\text{nat}\,-1} x_j^{\text{nat}} \big\rVert\Big) \]</div>
+      <p>A distogram head on the pair representation (cross-entropy over 18 distance bins) and a pLDDT head on the single representation (predicting each residue's own lDDT) are trained alongside, as in AlphaFold.</p>
+      <h3>What is left out</h3>
+      <p>Templates, MSA clustering and masked-MSA loss, triangle attention (only the multiplicative updates are kept), side chains and violation losses. The model has about 218,000 parameters, against roughly 93 million in AlphaFold 2.</p>
+    </div>
+  </div>
+</section>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.arch'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let V=null,cur=0,timer=null;const L=12;
+const pct=v=>Math.round(100*v)+'%',f2=v=>(+v).toFixed(2);
+
+function axes(W,H,m,xs,ys,xl){let h='';xs.forEach(([v,x])=>h+=`<text x="${x}" y="${H-m.b+16}" text-anchor="middle">${v}</text>`);ys.forEach(([v,y])=>h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v}</text>`);if(xl)h+=`<text x="${(m.l+W-m.r)/2}" y="${H-2}" text-anchor="middle">${xl}</text>`;return h}
+function line(s,series,xlab,xs){const W=s.clientWidth,H=s.clientHeight;if(!W)return;const m={l:38,r:10,t:10,b:34},all=series.flatMap(q=>q.pts),x0=Math.min(...all.map(p=>p[0])),x1=Math.max(...all.map(p=>p[0]));
+  const sx=x=>m.l+(x-x0)/((x1-x0)||1)*(W-m.l-m.r),sy=y=>H-m.b-y*(H-m.t-m.b);let h=axes(W,H,m,xs.map(v=>[v,sx(v)]),[0,0.5,1].map(v=>[pct(v),sy(v)]),xlab);
+  series.forEach(q=>{h+=`<polyline points="${q.pts.map(p=>sx(p[0])+','+sy(p[1])).join(' ')}" fill="none" stroke="var(${q.c})" stroke-width="2.5"/>`+q.pts.map(p=>`<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="var(${q.c})"/>`).join('');
+    const l=q.pts[q.pts.length-1];h+=`<text x="${sx(l[0])-4}" y="${sy(l[1])-8}" text-anchor="end" style="fill:var(${q.c})">${q.name}</text>`});s.innerHTML=h}
+
+function drawResults(){const S=V.summary,A=S.msa,B=S.single,Hm=S.homology,n=S.n,fo=S.folds;
+  $('headline').textContent=`With the MSA, ${pct(A.exact)} of unseen test folds come out exactly right; from one sequence, ${pct(B.exact)}`;
+  $('sub').textContent=`${n.test} test proteins in ${fo.test} folds that no training example shared; ${n.train} training proteins in ${fo.train} folds. Predictions are snapped to the closest of the 30,073 lattice conformations before counting a fold as exact.`;
+  const rows=[['Exact fold after snapping','exact',v=>pct(v)],['RMSD to native (lattice units)','rmsd',f2],['lDDT','lddt',f2],['Contact precision, top L/2 long-range','prec',f2]];
+  const cell=(v,k,fm)=>v===undefined?'<td>–</td>':`<td>${k==='exact'||k==='lddt'||k==='prec'?`<span class="bar" style="width:${Math.round(60*v)}px"></span>`:''}<b>${fm(v)}</b></td>`;
+  $('mtab').innerHTML=`<thead><tr><th>Test set</th><th>With MSA</th><th>Single sequence</th><th>Closest training sequence</th></tr></thead><tbody>`+rows.map(([lab,k,fm])=>`<tr><td>${lab}</td>${cell(A[k],k,fm)}${cell(B[k],k,fm)}${cell(Hm[k],k,fm)}</tr>`).join('')+`</tbody>`;
+  $('mnote').textContent=`Closest training sequence: copy the fold of the training protein with the fewest mismatches, a homology-modelling baseline; it can never be exactly right, because test folds do not occur in training. The hidden physics itself scores 100% by construction. Mean predicted pLDDT on the test set: ${f2(A.plddt)} against a true lDDT of ${f2(A.lddt)}.`;
+  const hs=V.hist;line($('hist'),[{name:'MSA',c:'--cob',pts:hs.msa.val.map(v=>[v.step,v.exact])},{name:'single',c:'--B',pts:hs.single.val.map(v=>[v.step,v.exact])}],'training step',[0,1250,2500]);
+  line($('rec'),[{name:'MSA',c:'--cob',pts:Object.entries(S.recycles).map(([r,v])=>[+r,v.exact])}],'recycles',[0,1,2,3]);
+  line($('dep'),[{name:'MSA',c:'--cob',pts:Object.entries(S.depth).map(([d,v])=>[Math.log2(+d),v.exact])}],'MSA rows (log scale)',[0,1,2,3,4,5]);
+  $('dep').querySelectorAll('text').forEach(t=>{const v=t.textContent;if(/^[0-5]$/.test(v)&&+t.getAttribute('y')>100)t.textContent=String(2**+v)})}
+
+function pick(){$('pick').innerHTML=V.examples.map((e,i)=>`<button aria-pressed="${i===cur}" data-i="${i}" title="MSA depth ${e.depth}">${esc(e.seq)}<i style="color:var(${e.exact?'--ok':'--bad'})">${e.exact?'✓':'✗'}</i></button>`).join('')}
+const plc=v=>v>0.8?'--ok':v>0.6?'--cob':v>0.4?'--B':'--bad';
+function drawStruct(){const e=V.examples[cur],s=$('struct'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const r=+$('rc').value,l=+$('ly').value,x=e.recs[r].traj[l-1],nat=e.native,all=[...nat,...x,...(($('showSingle').checked)?e.single.x:[])];
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;all.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+  const sc=Math.min(W/(x1-x0+2.4),H/(y1-y0+2.4)),ox=W/2-(x0+x1)/2*sc,oy=H/2+(y0+y1)/2*sc,P=p=>[ox+p[0]*sc,oy-p[1]*sc];let h='';
+  for(let gx=Math.floor(x0-1);gx<=x1+1;gx++)h+=`<line x1="${P([gx,0])[0]}" x2="${P([gx,0])[0]}" y1="0" y2="${H}" stroke="var(--grid)"/>`;for(let gy=Math.floor(y0-1);gy<=y1+1;gy++)h+=`<line y1="${P([0,gy])[1]}" y2="${P([0,gy])[1]}" x1="0" x2="${W}" stroke="var(--grid)"/>`;
+  const poly=(pts,att)=>`<polyline points="${pts.map(P).map(q=>q.join(',')).join(' ')}" fill="none" ${att}/>`;
+  h+=poly(nat,'stroke="var(--truth)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".45"');
+  if($('showSnap').checked){const sn=alignTo(e.snap,nat);h+=poly(sn,`stroke="var(${e.exact?'--ok':'--bad'})" stroke-width="2.5" stroke-dasharray="6 4"`)}
+  if($('showSingle').checked)h+=poly(e.single.x,'stroke="var(--B)" stroke-width="2.5"')+e.single.x.map(P).map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="var(--B)"/>`).join('');
+  h+=poly(x,'stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"');
+  const rr=Math.max(5,Math.min(11,sc*0.22));
+  if($('showFrames').checked&&l>0){// frame axes: x-axis along neighbours of the predicted chain (display only)
+    x.forEach((p,i)=>{const a=x[Math.max(0,i-1)],b=x[Math.min(L-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1];const n=Math.hypot(dx,dy)||1;dx/=n;dy/=n;const q=P(p),k=rr*2.2;
+      h+=`<line x1="${q[0]}" y1="${q[1]}" x2="${q[0]+dx*k}" y2="${q[1]-dy*k}" stroke="var(--bad)" stroke-width="1.5"/><line x1="${q[0]}" y1="${q[1]}" x2="${q[0]-dy*k}" y2="${q[1]-dx*k}" stroke="var(--ok)" stroke-width="1.5"/>`})}
+  h+=x.map(P).map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${rr}" fill="var(${plc(e.plddt[i])})" stroke="var(--bg)" stroke-width="1.5"/><text x="${q[0]}" y="${q[1]+4}" text-anchor="middle" style="fill:#fff;stroke:none;font-size:10px;font-weight:600">${i+1}</text>`).join('');
+  h+=`<text x="10" y="${H-10}">recycle ${r}, layer ${l} · bead colour: pLDDT ≥0.8 teal, ≥0.6 blue, ≥0.4 amber, lower red</text>`;s.innerHTML=h;
+  $('sTitle').textContent=`Structure module · ${e.seq}`;
+  $('kv').innerHTML=[['Exact fold after snapping',e.exact?'yes':'no'],['RMSD to native (after superposition)',f2(e.rmsd)],['Mean pLDDT / true lDDT',`${f2(e.plddt.reduce((a,b)=>a+b,0)/L)} / ${f2(e.lddt.reduce((a,b)=>a+b,0)/L)}`],
+    ['MSA depth',e.depth],['Energy gap of the native',f2(e.gap)],['Single-sequence model',`${e.single.exact?'exact':'wrong fold'}, RMSD ${f2(e.single.rmsd)}`]].map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('')}
+function alignTo(x,ref){const c=a=>{const m=[0,0];a.forEach(p=>{m[0]+=p[0]/L;m[1]+=p[1]/L});return m},cx=c(x),cr=c(ref);let A=0,B=0;
+  x.forEach((p,i)=>{const a=[p[0]-cx[0],p[1]-cx[1]],b=[ref[i][0]-cr[0],ref[i][1]-cr[1]];A+=a[0]*b[0]+a[1]*b[1];B+=a[0]*b[1]-a[1]*b[0]});const th=Math.atan2(B,A),co=Math.cos(th),si=Math.sin(th);
+  return x.map(p=>{const a=[p[0]-cx[0],p[1]-cx[1]];return[co*a[0]-si*a[1]+cr[0],si*a[0]+co*a[1]+cr[1]]})}
+function heat(s,up,lo,opt={}){const W=s.clientWidth,H=s.clientHeight;if(!W)return;const n=L,m=14,cs=Math.min((W-2*m)/n,(H-2*m)/n),ox=(W-cs*n)/2,oy=(H-cs*n)/2;let h='';
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){let fill,op=1;
+    if(opt.rgb){const c=opt.rgb[i*n+j];fill=`rgb(${Math.round(255*c[0])},${Math.round(255*c[1])},${Math.round(255*c[2])})`}
+    else if(i<j){fill=`var(${opt.upc||'--cob'})`;op=Math.max(0,Math.min(1,up[i][j]))}else if(i>j){fill=`var(${opt.loc||'--ink'})`;op=lo?Math.max(0,Math.min(1,lo[i][j])):0}else{fill='var(--rule)'}
+    h+=`<rect x="${ox+j*cs}" y="${oy+i*cs}" width="${cs-0.5}" height="${cs-0.5}" fill="${fill}" fill-opacity="${op.toFixed(2)}"/>`}
+  h+=`<rect x="${ox}" y="${oy}" width="${cs*n}" height="${cs*n}" fill="none" stroke="var(--rule)"/>`;s.innerHTML=h}
+function natContacts(x){const c=[];for(let i=0;i<L;i++){c.push([]);for(let j=0;j<L;j++)c[i].push(Math.abs(i-j)>1&&Math.abs(x[i][0]-x[j][0])+Math.abs(x[i][1]-x[j][1])===1?1:0)}return c}
+function drawReps(){const e=V.examples[cur],r=+$('rc').value,R=e.recs[r],nc=natContacts(e.native);
+  heat($('zmap'),null,null,{rgb:R.zrgb});heat($('cmap'),e.pcontact,nc);heat($('covm'),e.cov,nc,{upc:'--B'});
+  const sym=a=>a.map((row,i)=>row.map((v,j)=>v));const mx=a=>Math.max(...a.flat()),nrm=a=>{const m=mx(a)||1;return a.map(r=>r.map(v=>v/m))};heat($('attn'),nrm(R.row),nrm(R.ipa),{upc:'--cob',loc:'--ok'});
+  const s=$('srep'),W=s.clientWidth,H=s.clientHeight;if(W){const cw=(W-90)/L;let h='';[['m₁',R.m0rgb],['s',R.srgb]].forEach(([lab,c],k)=>{h+=`<text x="4" y="${18+k*34+14}">${lab}</text>`;
+    c.forEach((v,i)=>h+=`<rect x="${40+i*cw}" y="${12+k*34}" width="${cw-2}" height="26" rx="3" fill="rgb(${Math.round(255*v[0])},${Math.round(255*v[1])},${Math.round(255*v[2])})"/>`)});
+    h+=Array.from(e.seq).map((ch,i)=>`<text x="${40+(i+0.5)*cw}" y="${H-4}" text-anchor="middle" class="mono" style="fill:var(${ch==='A'?'--A':'--B'})">${ch}</text>`).join('');s.innerHTML=h}
+  $('msa').innerHTML=e.msa.map((q,k)=>`<div class="${k?'':'q'}">${String(k+1).padStart(2)} ${Array.from(q).map(c=>`<span class="${c==='A'?'a':'b'}">${c}</span>`).join('')}</div>`).join('')+(e.depth>16?`<div class="note">… ${e.depth-16} more</div>`:'')}
+function drawEx(){drawStruct();drawReps();$('rcV').textContent=$('rc').value;$('lyV').textContent=$('ly').value}
+$('pick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;cur=+b.dataset.i;pick();drawEx()});
+['rc','ly'].forEach(id=>$(id).addEventListener('input',drawEx));['showSnap','showSingle','showFrames'].forEach(id=>$(id).addEventListener('change',drawStruct));
+$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play';return}let k=0;$('play').textContent='Stop';
+  timer=setInterval(()=>{const r=Math.floor(k/4),l=k%4+1;$('rc').value=r;$('ly').value=l;drawEx();k++;if(k>=16){clearInterval(timer);timer=null;$('play').textContent='Play'}},450)});
+const ro=new ResizeObserver(()=>{if(V){drawResults();drawEx()}});['struct','zmap','hist','srep'].forEach(id=>ro.observe($(id)));
+fetch('viewer.json').then(r=>r.json()).then(d=>{V=d;cur=Math.max(0,V.examples.findIndex(e=>e.exact&&e.depth>20));drawResults();pick();drawEx()}).catch(err=>{$('headline').textContent='Could not load the results file.';$('sub').textContent=String(err)});
+}
+</script>
+</body>
+</html>
