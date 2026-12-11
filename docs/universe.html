@@ -30,7 +30,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 </style>
 <header class="strip">
   <h1>A toy protein universe for a lattice AlphaFold</h1>
-  <p>Step 1: the hidden physics and the training set. Sequences are written in a two-letter alphabet, A and B, and fold on a 2D square lattice. A random multi-body force field, which the network will never see, decides each sequence's native fold. It is found exactly by enumerating every conformation, so the fold is reproducible, and only sequences with a unique, well-separated ground state count as proteins.</p>
+  <p>Step 1: the hidden physics and the dataset. Sequences are written in a two-letter alphabet, A and B, and fold on a 2D square lattice. A random multi-body force field, which the network will never see, decides each sequence's native fold. It is found exactly by enumerating every conformation, so the fold is reproducible, and only sequences with a unique, well-separated ground state count as proteins.</p>
 <nav class="steps" aria-label="Lattice AlphaFold series"><a href="workflow.html">Overview</a><a href="universe.html" aria-current="page">1 · The universe</a><a href="inside.html">2 · Inside the network</a><a href="index.html">3 · Playground</a></nav>
 </header>
 
@@ -94,7 +94,7 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
       <small class="note">Changing the field changes the whole universe: every native fold and the dataset are regenerated.</small>
     </div>
     <div class="panel">
-      <h3>Training set</h3>
+      <h3>Dataset</h3>
       <div class="ctl"><label for="N">Chain length N <b id="NV"></b></label><input type="range" id="N" min="8" max="14" step="1" value="12"><small id="Nnote"></small></div>
       <div class="ctl"><label for="ns">Sequences to try <b id="nsV"></b></label><input type="range" id="ns" min="50" max="16384" step="50" value="600"><small id="nsnote"></small></div>
       <div class="ctl"><label for="fa">Fraction of A <b id="faV"></b></label><input type="range" id="fa" min="0.2" max="0.8" step="0.05" value="0.5"></div>
@@ -130,7 +130,7 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
   <p id="dsintro">Generate a dataset to see its statistics here. Each entry is a foldable sequence with its native coordinates, contact map, energy and gap.</p>
   <div class="dsgrid">
     <div><h3>How many sequences fold into each fold</h3><p>Folds ranked by the number of sequences that adopt them (designability). Over all 4,096 sequences of length 12, the top fold has 17 sequences and the median fold one: a few folds attract many sequences, as in real protein space. A random sample of a few hundred hides this.</p><div class="fig"><svg id="des"></svg></div></div>
-    <div><h3>Energy gaps of the sequences tried</h3><p>Gap between the native and the second-best conformation, for every sequence tried. Only those right of the threshold become training examples.</p><div class="fig"><svg id="gaps"></svg></div></div>
+    <div><h3>Energy gaps of the sequences tried</h3><p>Gap between the native and the second-best conformation, for every sequence tried. Only those right of the threshold become proteins of the dataset; 40% of them, picked at random, are the structures known to the network.</p><div class="fig"><svg id="gaps"></svg></div></div>
   </div>
   <div class="gal" id="gal"></div>
   <div class="exp">

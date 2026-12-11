@@ -93,7 +93,7 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
     <div class="panel">
       <h3>Sequence</h3>
       <div class="ctl"><label for="seq">12 residues, A or B</label><input type="text" id="seq" maxlength="12" value="" autocomplete="off" spellcheck="false" aria-describedby="seqnote"><small id="seqnote"></small><p class="memb" id="memb" aria-live="polite"></p></div>
-      <div class="btns"><button id="rTest">Test protein</button><button id="rAny">Any sequence</button><button id="rDis">Non-folder</button><button id="mut">Mutate one</button></div>
+      <div class="btns"><button id="rTest">Unknown protein</button><button id="rAny">Any sequence</button><button id="rDis">Non-folder</button><button id="mut">Mutate one</button></div>
     </div>
     <div class="panel">
       <h3>Alignment and model</h3>
@@ -142,13 +142,13 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
     <div>
       <h2>Things to try</h2>
       <h3>Take the MSA away</h3>
-      <p>Pick a test protein, then set the MSA rows to 1 or switch to "No MSA". The structure usually falls apart and the pLDDT drops with it. The single-sequence network does better without an MSA but rarely reaches the right fold.</p>
+      <p>Pick an unknown protein, then set the MSA rows to 1 or switch to "No MSA". The structure usually falls apart and the pLDDT drops with it. The single-sequence network does better without an MSA but rarely reaches the right fold.</p>
       <h3>A sequence that does not fold</h3>
       <p>"Non-folder" picks a sequence whose ground state has close competitors: in nature it would be disordered. A well-calibrated network should say so with low pLDDT and high PAE. Training only showed it foldable proteins, so this is out of distribution.</p>
       <h3>Mutate and edit</h3>
       <p>Mutate one residue at a time and watch confidence and structure respond. Edit the MSA by hand: delete rows, add your own sequences, or paste sequences of another fold and see how much the alignment, rather than the query, drives the prediction.</p>
       <h3>Memorisation</h3>
-      <p>The truth panel says whether a sequence was a training protein. Test proteins and their folds were never seen; compare how the network does on them and on training proteins.</p>
+      <p>The truth panel says which group a sequence belongs to. Only 40% of the proteins have a known structure and only the training part of those was used; the homology and unknown groups were never trained on, although some of them share a fold with a known protein. Compare how the network does on them and on known proteins.</p>
     </div>
   </div>
 </section>
@@ -328,9 +328,9 @@ function predict(){const q=$('seq').value.toUpperCase();if(!valid(q)){$('seqnote
   const net=NET[$('model').value];if(!net)return;const rows=msaRows(),t0=performance.now();
   const out=net.run(tok(q),rows.map(tok),+$('nrec').value);const sn=snap(out.x);
   res={q,rows:rows.length,out,snap:sn,ms:performance.now()-t0};
-  {const d=DB.seqs[toIdx(q)],lab=[['Not in the dataset','--truth','its ground state is not unique enough to count as a protein, so the network never saw it'],['Training protein','--bad','the network was trained on this sequence and its structure'],['Validation protein','--B','held out; used only to monitor training, its fold never trained on'],['Test protein','--ok','held out; its fold was never seen in training']][d.sp];
+  {const d=DB.seqs[toIdx(q)],lab=[['Not in the dataset','--truth','its ground state is not unique enough to count as a protein, so the network never saw it'],['Known structure','--bad','one of the 40% of proteins with a known structure: the network was trained on this sequence and its structure'],['Known structure, held out','--B','its structure is known but was kept aside to choose the training checkpoint, not trained on'],['Homology group','--h','structure not known; it is among the 30% of proteins whose sequence search finds the closest protein of known structure; never trained on'],['Unknown group','--ok','structure not known; its sequence search finds no close protein of known structure, or none at all; never trained on']][d.sp];
    const trRows=rows.slice(1).filter(r=>DB.seqs[toIdx(r)].sp===1).length;
-   $('memb').innerHTML=`<b style="background:var(${lab[1]})">${lab[0]}</b>${lab[2]}.${rows.length>1?` ${trRows} of the ${rows.length-1} other MSA rows are training proteins.`:''}`}$('rc').max=$('nrec').value;$('rc').value=$('nrec').value;$('ly').value=4;
+   $('memb').innerHTML=`<b style="background:var(${lab[1]})">${lab[0]}</b>${lab[2]}.${rows.length>1?` ${trRows} of the ${rows.length-1} other MSA rows have a known structure used in training.`:''}`}$('rc').max=$('nrec').value;$('rc').value=$('nrec').value;$('ly').value=4;
   $('status').textContent=`Predicted in ${Math.round(res.ms)} ms with ${rows.length} MSA row${rows.length>1?'s':''} and ${$('nrec').value} recycle${$('nrec').value==='1'?'':'s'}.`;drawAll()}
 const plc=v=>v>0.9?'--vh':v>0.7?'--h':v>0.5?'--lo':'--vlo';
 function truthOf(q){const d=DB.seqs[toIdx(q)];return{d,coords:CONF.raw[d.f]}}
@@ -371,7 +371,7 @@ function drawNums(){if(!res)return;const o=res.out,mp=o.plddt.reduce((a,b)=>a+b,
   $('nums').innerHTML=[['Network',$('model').value==='msa'?'MSA':'single sequence'],['MSA rows used',res.rows],['Mean pLDDT',Math.round(100*mp)],['pTM-like score',o.ptm.toFixed(2)],['Mean PAE (lattice units)',mpae.toFixed(2)],
     ['Distance to closest lattice fold',res.snap.rmsd.toFixed(2)],['The network is',conf]].map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('')}
 function drawTruth(){if(!res||!showT){$('tgrid').hidden=true;return}$('tgrid').hidden=false;const tr=truthOf(res.q),d=tr.d,ex=res.snap.c===d.f,rm=rmsdTo(res.out.x,tr.coords),tl=lddt(align(res.out.x,tr.coords),tr.coords),mtl=tl.reduce((a,b)=>a+b,0)/L,mp=res.out.plddt.reduce((a,b)=>a+b,0)/L;
-  const foldable=d.g>=0.3,sp=['not in the dataset (no unique fold)','a training protein','a validation protein','a test protein (fold never seen in training)'][d.sp];
+  const foldable=d.g>=0.3,sp=['not in the dataset (no unique fold)','a known structure (trained on)','a known structure held out for validation','in the homology group (never trained on)','in the unknown group (never trained on)'][d.sp];
   $('verdict').innerHTML=`${foldable?'A protein':'Not a protein'}: ${ex?'<span style="color:var(--ok)">the prediction has the right fold</span>':'<span style="color:var(--bad)">the prediction has the wrong fold</span>'}`;
   $('tnums').innerHTML=[['Energy gap of the ground state',d.g.toFixed(2)+(foldable?'':' (below 0.3)')],['Sequence is',sp],['Right fold after snapping',ex?'yes':'no'],['RMSD to the truth',rm.toFixed(2)],['True lDDT / predicted pLDDT',`${Math.round(100*mtl)} / ${Math.round(100*mp)}`],['Compatible sequences in the database',d.n]].map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('');
   $('tnote').textContent=foldable?(ex?(mp>0.8?'Right and confident: the useful case.':'Right, but the network was not sure.'):(mp>0.8?'Wrong but confident: the dangerous case. Check the PAE for which parts it misjudged.':'Wrong, and the confidence said so: low pLDDT is doing its job.')):
@@ -381,7 +381,7 @@ function drawAll(){drawFig();drawPlots();drawNums();drawTruth()}
 // ---------- controls ----------
 function setSeq(s){$('seq').value=s;$('seqnote').textContent='';fillMSA();predict()}
 const randOf=pred=>{for(let k=0;k<5000;k++){const m=(Math.random()*4096)|0;if(pred(DB.seqs[m]))return fromIdx(m)}return fromIdx(0)};
-$('rTest').addEventListener('click',()=>setSeq(randOf(d=>d.sp===3)));
+$('rTest').addEventListener('click',()=>setSeq(randOf(d=>d.sp===4)));
 $('rAny').addEventListener('click',()=>setSeq(fromIdx((Math.random()*4096)|0)));
 $('rDis').addEventListener('click',()=>setSeq(randOf(d=>d.g<0.1)));
 $('mut').addEventListener('click',()=>{const s=Array.from($('seq').value.toUpperCase());if(!valid(s.join('')))return;const i=(Math.random()*L)|0;s[i]=s[i]==='A'?'B':'A';setSeq(s.join(''));$('seqnote').textContent=`Residue ${i+1} mutated to ${s[i]}.`});
@@ -405,9 +405,9 @@ const ro=new ResizeObserver(()=>drawAll());['fig','plp','pae','con'].forEach(id=
   const [wm,mm,ws,ms,db,sm]=await Promise.all([get('msa_pae.bin',1),get('msa_pae.json'),get('single_pae.bin',1),get('single_pae.json'),get('db.json'),get('summary.json')]);
   NET.msa=makeNet(wm,mm);NET.single=makeNet(ws,ms);DB=db;SUM=sm;
   const raw=enumerate(L);CONF={raw,c:raw.map(centred)};CONF.n=CONF.c.map(c=>c.reduce((s,p)=>s+p[0]**2+p[1]**2,0));
-  const a=SUM.msa_pae,b=SUM.single_pae;$('calib').textContent=`On the test folds, predicted and true per-residue lDDT correlate at r = ${a.plddt_corr.toFixed(2)} for the MSA network, and predicted and true aligned errors at r = ${a.pae_corr.toFixed(2)}. Its test accuracy with 16 rows: ${Math.round(100*a.exact)}% of folds exactly right, against ${Math.round(100*b.exact)}% for the single-sequence network. The network was trained with a random MSA depth (1 to 16 rows) so that its confidence heads also learn what a starved prediction looks like; the table shows how confidence follows accuracy as rows are removed.`;
-  if(SUM.calibration)$('caltab').innerHTML='<thead><tr><th>MSA rows (test folds)</th><th>right fold</th><th>mean pLDDT</th><th>true lDDT</th></tr></thead><tbody>'+SUM.calibration.map(c=>`<tr><td>${c.depth}</td><td>${Math.round(100*c.exact)}%</td><td>${Math.round(100*c.plddt)}</td><td>${Math.round(100*c.lddt)}</td></tr>`).join('')+'</tbody>';
-  setSeq(randOf(d=>d.sp===3&&d.g>0.8));
+  const a=SUM.msa_pae,b=SUM.single_pae;$('calib').textContent=`On the unknown group (proteins never trained on), predicted and true per-residue lDDT correlate at r = ${a.plddt_corr.toFixed(2)} for the MSA network, and predicted and true aligned errors at r = ${a.pae_corr.toFixed(2)}. Its accuracy there with 16 rows: ${Math.round(100*a.exact)}% of folds exactly right (${Math.round(100*a.homology.exact)}% in the homology group), against ${Math.round(100*b.exact)}% for the single-sequence network. The network was trained with a random MSA depth (1 to 16 rows) so that its confidence heads would learn what a starved prediction looks like. The table shows that they did not: as rows are removed the accuracy falls but the mean pLDDT hardly moves. Its long training on only 577 structures made the confidence heads overconfident, so with a shallow MSA treat a high pLDDT with suspicion.`;
+  if(SUM.calibration)$('caltab').innerHTML='<thead><tr><th>MSA rows (unknown group)</th><th>right fold</th><th>mean pLDDT</th><th>true lDDT</th></tr></thead><tbody>'+SUM.calibration.map(c=>`<tr><td>${c.depth}</td><td>${Math.round(100*c.exact)}%</td><td>${Math.round(100*c.plddt)}</td><td>${Math.round(100*c.lddt)}</td></tr>`).join('')+'</tbody>';
+  setSeq(randOf(d=>d.sp===4&&d.g>0.8));
 }catch(err){$('status').textContent='Could not load the network: '+err.message}})();
 }
 </script>

@@ -5,8 +5,8 @@ and that network running in your browser. Everything runs client-side; no server
 
 | Step | Page | What it shows |
 |---|---|---|
-| 1 | [Lattice Protein Universe](https://pellarin.github.io/lattice-alphafold/universe.html) | The hidden force field and the training set |
-| 2 | [Inside a Lattice AlphaFold](https://pellarin.github.io/lattice-alphafold/inside.html) | The trained model and its internals for test proteins, with pLDDT and PAE |
+| 1 | [Lattice Protein Universe](https://pellarin.github.io/lattice-alphafold/universe.html) | The hidden force field and the dataset |
+| 2 | [Inside a Lattice AlphaFold](https://pellarin.github.io/lattice-alphafold/inside.html) | The trained model and its internals for proteins of unknown structure, with pLDDT and PAE |
 | 3 | [Fold your own sequence](https://pellarin.github.io/lattice-alphafold/) | Inference: type any 12-letter sequence of A and B, build an MSA from the sequence database, and get a predicted fold with its pLDDT and PAE. Then reveal the hidden ground truth and check whether the prediction was right |
 
 [![Workflow of the lattice AlphaFold](docs/workflow.svg)](https://pellarin.github.io/lattice-alphafold/workflow.html)
@@ -19,11 +19,11 @@ and that network running in your browser. Everything runs client-side; no server
   the four structure-module layers converging on the fold, and the loss curves.
 - **Bottom row:** the playground.
   - The split of all 4,096 sequences.
-  - How accuracy grows with MSA depth on the test set.
+  - How accuracy grows with MSA depth on the unknown group.
   - The prediction with its pLDDT and PAE.
   - The comparison with the hidden native fold.
 
-  BBAABABABBAA is a training sequence, so its near-perfect prediction is an illustration, not a test.
+  BBAABABABBAA is a protein of known structure held out of training, so its near-perfect prediction is an illustration, not a test.
 
 ## The toy universe
 
@@ -52,23 +52,55 @@ A small PyTorch re-implementation of the AlphaFold 2 architecture, cut down to 2
 - **Structure module:** 2D invariant point attention on residue frames (angle + position), 4 layers with shared weights.
 - **Losses:** FAPE, distogram, and pLDDT and PAE confidence heads. The confidence heads read detached representations, so they don't change the structure.
 - **Recycling:** up to 3 recycles.
-- **Data split:** the proteins are split by fold, 80/10/10 into train/validation/test. A test protein never shares its fold with a training protein.
+- **What we know (the 40/30/30 split).** Like real proteins, only part of the universe has a known structure. The split uses sequences only:
+  - *known structures*, 40% (642): a random sample; 577 are trained on and 65, from separate folds, are held out to choose the checkpoint;
+  - *homology group*, 30% (481): the proteins whose sequence search (their MSA) finds the closest proteins of known structure;
+  - *unknown group*, 30% (481): the rest, sequence only; their search finds no close protein of known structure, or none at all.
+
+  The true structures of the 60% are used only to score predictions, never to train or to choose anything.
 - **Two networks:**
-  - an MSA network, trained with random MSA depth (1-16 rows) so that its confidence reflects how much evolutionary information it was given;
+  - an MSA network, trained with a random MSA depth (1-16 rows);
   - a single-sequence network, for comparison.
+- **Training recipe:** 6,000 steps on the 577 known structures, fold-balanced sampling (each batch picks folds evenly, then a
+  member), AdamW with a one-cycle learning rate peaking at 2×10⁻³, weight decay 10⁻², and the checkpoint that scores best on the
+  65 held-out known structures.
 
-On the test folds, the MSA network predicts the exact lattice fold for 69% of proteins with 16 MSA rows and 24% with one row
-(see `docs/summary.json`).
+On the unknown group, the MSA network predicts the exact lattice fold for 70% of proteins with 16 MSA rows and 28% with one row;
+the single-sequence network gets 21% (see `docs/summary.json`).
 
-![Correctly folded proteins in each set](docs/split_summary.png)
+![Correctly folded proteins in each group](docs/split_summary.png)
 
-*Correctly folded proteins in the training, validation and test sets (sets split by fold, 80/10/10). Every protein is predicted
-with the MSA network (16 MSA rows, 3 recycles); a prediction is correct when its closest lattice conformation is exactly the native
-fold. The network gets 77% of the training proteins right, so it does not simply memorise them, and 69% of the test proteins, whose
-folds it never saw. The validation and test sets are small, so a few difficult folds move their percentages by several points.
+*Correctly folded proteins in each group. Every protein is predicted with the MSA network (16 MSA rows, 3 recycles); a prediction
+is correct when its closest lattice conformation is exactly the native fold. Trained on 577 known structures, the network folds
+85% of the homology group and 70% of the unknown group, 77% of all proteins whose structure is not known. In the unknown group,
+proteins whose fold a training protein shares come out right 86% of the time, those with a fold never seen in training 62%.
 Made by `pipeline/plot_split_summary.py`.*
 
-In the browser, the forward pass is a plain JavaScript port of the PyTorch model. It matches PyTorch to about 1e-6 in coordinates (`pipeline/check.js`).
+**A caveat on confidence.** The long training fits the training set almost perfectly (98% right) and has made both confidence heads
+overconfident: on the unknown group the mean pLDDT stays at 0.92–0.94 whether the network reads 1 or 16 MSA rows, although the
+right-fold rate falls from 70% to 28%, and the predicted aligned error averages 0.23 lattice units against a true 0.60.
+
+## Fewer structures, better training
+
+With only 40% of the structures known, we compared five ways of training, all on the same 577 known structures and scored on the
+homology and unknown groups (`pipeline/strategies.py`):
+
+| Strategy | Training examples | Homology group right | Unknown group right |
+|---|---|---|---|
+| Known structures only (2 runs) | 577 | 72%, 73% | 54%, 55% |
+| Fold-balanced sampling | 577 | 72% | 57% |
+| + homology models (structure copied from the closest known hit) | 1,058 | 62% | 44% |
+| + self-distillation (the network's own confident predictions) | 1,322 | 70%, 70% | 58%, 53% |
+| **Fold-balanced sampling + optimised training** | **577** | **85%** | **70%** |
+| Copying the closest known homolog (no network) | – | 47% | – |
+
+![Right-fold rate for each training strategy](docs/strategies.png)
+
+*Each point is one training run; the first four strategies train for 3,000 steps, the last for 6,000 with a higher learning rate and
+stronger weight decay. Homology models hurt because half of them have the wrong fold; self-distillation and fold-balancing alone
+change little; training better is what helps. The pages use this last recipe. Full numbers: `docs/strategies.csv`.*
+
+In the browser, the forward pass is a plain JavaScript port of the PyTorch model. It matches PyTorch to within 1e-5 in coordinates (`pipeline/check.js`).
 
 ## Repository layout
 
@@ -76,26 +108,29 @@ In the browser, the forward pass is a plain JavaScript port of the PyTorch model
 docs/                     the web pages (served by GitHub Pages)
   universe.html           step 1: hidden force field, exact folding and training set (self-contained)
   inside.html             step 2: the trained model and its internals
-  viewer.json             step 2 data: test-set results and network internals
+  viewer.json             step 2 data: results on the unknown group and network internals
   index.html              step 3: the playground, with its inference engine
   workflow.svg            the diagram above
   workflow.html           the clickable diagram
-  split_summary.png       correctly folded proteins per set
+  split_summary.png       correctly folded proteins per group
+  strategies.png, strategies.csv   the comparison of training strategies
   boxes/                  one explanatory page per box of the diagram
   msa_pae.weights.json    MSA network weights (float32, base64)
   single_pae.weights.json single-sequence network weights
   msa_pae.json, single_pae.json   weight manifests (offset and shape of each tensor)
-  db.json                 all 4,096 sequences: ground-state fold, gap, energy, MSA rows, train/val/test split
-  summary.json            test-set metrics and confidence calibration
+  db.json                 all 4,096 sequences: ground-state fold, gap, energy, MSA rows, group
+  summary.json            metrics on the unknown and homology groups, confidence calibration
 pipeline/                 everything needed to rebuild docs/ from scratch
   core.js                 hidden force field, lattice enumeration, exact folding
   gen.js                  training dataset: proteins, native folds, MSAs
   gen_db.js               sequence database used by the page
-  af_model.py             model, losses, training and evaluation
+  af_model.py             model, losses, the 40/30/30 split, training and evaluation
   train.py                trains the two networks
+  strategies.py           the comparison of training strategies (strategies.png, strategies.csv)
   export_web.py           exports weights, metrics and reference outputs (step 3)
-  export_viewer.py        exports test-set results and network internals (step 2)
+  export_viewer.py        exports results on the unknown group and network internals (step 2)
   publish.py              writes the exported files into docs/
+  make_workflow.py        redraws the network-dependent pictures in workflow.svg
   make_overview.py        builds workflow.html and the box pages from workflow.svg
   plot_split_summary.py   the figure of correctly folded proteins per set (split_summary.png)
   engine.js, check.js     JavaScript forward pass and its check against PyTorch
@@ -124,11 +159,15 @@ cd pipeline
 mkdir -p work
 node gen.js work 12 2        # dataset: native folds and MSAs (writes confs_N12.bin, data_N12_d2.json)
 node gen_db.js work          # sequence database for the page (db_N12.json)
-python train.py              # trains msa_pae_aug (3,000 steps) and single_pae (2,500 steps) on CPU
-python export_web.py         # weights, test metrics, calibration, reference outputs -> work/web
+python train.py              # trains the MSA and single-sequence networks (6,000 steps each, about 30 min on 2 CPUs)
+python export_web.py         # weights, metrics, calibration, reference outputs -> work/web
 python export_viewer.py      # step 2 data -> work/viewer.json (copy it to ../docs)
 node check.js work/web       # JavaScript forward pass against PyTorch
 python publish.py            # copy into ../docs
+cp work/viewer.json ../docs/
+python plot_split_summary.py # split_summary.png
+python make_workflow.py      # network-dependent pictures in workflow.svg
+python make_overview.py      # workflow.html and the box pages
 ```
 
 Steps 2 and 3 use the same two networks. Step 1 needs no data file: it generates its universe in the browser from the same seed.

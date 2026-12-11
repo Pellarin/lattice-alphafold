@@ -7,16 +7,17 @@
 <p class="row">Box 11 of 12, row “Playground”</p>
 <div class="fig"><svg viewBox="349 604 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
 <p>The prediction runs entirely in your browser: the trained weights are loaded and the network's forward pass is computed in
-JavaScript, matching PyTorch to about 10<sup>−6</sup>. You can step through the recycles and structure-module layers.</p>
+JavaScript, matching PyTorch to about 10<sup>−5</sup>. You can step through the recycles and structure-module layers.</p>
 <ul>
 <li><b>pLDDT</b> colours each residue by how well the network thinks it is placed (AlphaFold colour scale: dark blue above 90, light
-blue 70–90, yellow 50–70, orange below 50). For the example the mean is 92.</li>
+blue 70–90, yellow 50–70, orange below 50). For the example the mean is 95.</li>
 <li><b>PAE</b> (predicted aligned error) is a matrix: entry (i, j) is the expected error in the position of residue j when the
 prediction and the truth are superposed on residue i. Dark is small. It tells you which parts are placed correctly <em>relative to
 each other</em>, which pLDDT cannot.</li>
 </ul>
-<p>The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”), which is what is
-compared with the native fold. The example used a 16-row MSA and 3 recycles.</p>
+<p>With the current network both are optimistic: on the unknown group the predicted aligned error averages 0.23 lattice units
+against a true 0.60. The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”),
+which is what is compared with the native fold. The example used a 16-row MSA and 3 recycles.</p>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="database-msa.html">← Database MSA</a><a href="hidden-truth.html">Hidden truth →</a></nav>
 </main></body></html>

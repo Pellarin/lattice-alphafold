@@ -16,8 +16,17 @@ penalises mirror images. It is applied after every structure-module layer and, w
 <li><b>PAE</b>: a head on the pair representation predicts the aligned error of j in i's frame, in 16 bins of 0.25 lattice units.</li>
 </ul>
 <p>Total loss = 0.5 FAPE(all layers) + 0.5 FAPE(last layer) + 0.3 distogram + 0.2 pLDDT + 0.2 PAE. The two confidence heads read
-<em>detached</em> representations: they learn to judge the structure without being able to change it. The curves show the FAPE and
-distogram losses over the 3,000 training steps (AdamW, batches of 16, 0 to 2 random recycles per step), on a log scale.</p>
+<em>detached</em> representations: they learn to judge the structure without being able to change it.</p>
+<h2>The training recipe</h2>
+<p>The network learns from only 577 known structures, so how it is trained matters more than how much data it gets. Each batch of 16
+picks folds evenly and then a member, so that large families do not dominate; the MSA depth is drawn between 1 and 16 rows; training
+runs for 6,000 steps (AdamW, peak learning rate 2×10⁻³ with a one-cycle schedule, weight decay 10⁻², 0 to 2 random recycles per
+step), and the checkpoint that scores best on the 65 held-out known structures is kept (here step 4,500). The curves show the FAPE
+and distogram losses over training, on a log scale.</p>
+<p><img src="../strategies.png" alt="Right-fold rate on the homology and unknown groups for five training strategies" style="width:100%;height:auto"></p>
+<p>This recipe came out of a comparison of five strategies (one point per training run): with the original 3,000 steps and uniform
+sampling, the network got 54–55% of the unknown group right; with this recipe, 70%. One caveat: the longer training fits the
+training set almost perfectly (98% right), and the confidence heads became overconfident (see the Database MSA box).</p>
 <p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
 <nav class="pn"><a href="structure.html">← Structure module</a><a href="your-sequence.html">Your sequence →</a></nav>
 </main></body></html>

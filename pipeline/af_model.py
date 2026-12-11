@@ -9,10 +9,30 @@ dat = json.load(open(W + '/data_N12_d2.json')); P = dat['proteins']; L = dat['N'
 confs = np.fromfile(W + '/confs_N12.bin', dtype=np.int8).reshape(-1, L, 2).astype(np.float32)
 tok = lambda s: [0 if c == 'A' else 1 for c in s]
 for p in P: p['msa_tok'] = np.array([tok(s) for s in p['msa'][:64]], np.int64)
-_r = np.random.default_rng(1); folds = np.array(sorted({p['fold'] for p in P})); _r.shuffle(folds)
-nf = len(folds); fsplit = {f: ('train' if i < 0.8 * nf else 'val' if i < 0.9 * nf else 'test') for i, f in enumerate(folds)}
-for p in P: p['split'] = fsplit[p['fold']]
-SPL = {k: [p for p in P if p['split'] == k] for k in ['train', 'val', 'test']}
+# ---- the 40/30/30 universe, built from sequences only ----
+# known (40%): a random sample of proteins whose structures we have; 10% of them, by fold, are held out for validation.
+# homology (30%): the remaining proteins whose sequence search (their MSA) finds a known protein, closest hits first;
+#   their homology model is the structure of the closest known hit (p['hom_from']), right or wrong.
+# unknown (30%): the rest, sequence only. True structures of the 60% are used only to score predictions.
+def _split(seed=0):
+    r = np.random.default_rng(seed); n = len(P); order = r.permutation(n)
+    known = sorted(order[:round(0.4 * n)].tolist()); kset = set(known); kseq = {P[i]['seq']: i for i in known}
+    ham = lambda a, b: sum(x != y for x, y in zip(a, b)); cand = []
+    for i in range(n):
+        if i in kset: continue
+        hits = [kseq[s] for s in P[i]['msa'][1:] if s in kseq]
+        if hits:
+            best = min(hits, key=lambda k: ham(P[i]['seq'], P[k]['seq'])); cand.append((ham(P[i]['seq'], P[best]['seq']), -len(hits), i, best))
+    cand.sort(); hom = {i: b for _, _, i, b in cand[:round(0.3 * n)]}
+    kf = sorted({P[i]['fold'] for i in known}); r.shuffle(kf); vf = set(); nv = 0
+    for f in kf:
+        if nv >= 0.1 * len(known): break
+        vf.add(f); nv += sum(P[i]['fold'] == f for i in known)
+    for i, p in enumerate(P):
+        p['split'] = ('val' if p['fold'] in vf else 'train') if i in kset else 'homology' if i in hom else 'unknown'
+        if i in hom: p['hom_from'] = hom[i]
+_split()
+SPL = {k: [p for p in P if p['split'] == k] for k in ['train', 'val', 'homology', 'unknown']}
 BINS = torch.linspace(1.25, 9.25, 17)
 PAE_BINS = torch.linspace(0.25, 3.75, 15)   # 16 bins of aligned error, last one open (>= 3.75)
 rng = np.random.default_rng(0)
@@ -158,13 +178,20 @@ def evaluate(model, ps, S, n_rec=3):
                         'lddt': float(lddt(out['x'][q:q + 1], xn[q:q + 1]).mean()), 'plddt': float((out['plddt'][q].softmax(-1) * (torch.arange(10) + 0.5) / 10).sum(-1).mean())})
     model.train(); keys = res[0].keys(); return {k: float(np.mean([r[k] for r in res])) for k in keys}, res
 
-def train(tag, S, steps=2500, B=16, lr=1e-3, seed=0, log_every=50, val_every=250, depth_aug=False):
+def train(tag, S, steps=6000, B=16, lr=2e-3, wd=1e-2, seed=0, log_every=50, val_every=250, depth_aug=False, balanced=True, examples=None):
+    # fold-balanced sampling (each fold equally likely, then a member), random MSA depth per batch (depth_aug),
+    # one-cycle learning rate, and the checkpoint with the best validation exact-fold rate (ties: lDDT) is kept
     torch.manual_seed(seed); global rng; rng = np.random.default_rng(seed)
-    model = LatticeFold(); opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    model = LatticeFold(); opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=steps, pct_start=0.05)
-    hist = {'step': [], 'loss': [], 'fape': [], 'dist': [], 'val': []}; tr = SPL['train']; t0 = time.time(); acc = []
+    tr = examples if examples is not None else SPL['train']
+    w = None
+    if balanced:
+        from collections import Counter
+        c = Counter(p['fold'] for p in tr); w = np.array([1.0 / c[p['fold']] for p in tr]); w /= w.sum()
+    hist = {'step': [], 'loss': [], 'fape': [], 'dist': [], 'val': []}; t0 = time.time(); acc = []; best, best_sd = (-1, -1), None
     for st in range(1, steps + 1):
-        idx = rng.choice(len(tr), B, replace=False); Sb = int(rng.integers(1, S + 1)) if depth_aug else S  # random MSA depth per batch
+        idx = rng.choice(len(tr), B, replace=False, p=w); Sb = int(rng.integers(1, S + 1)) if depth_aug else S
         tg, ms, rm, xn = batch([tr[i] for i in idx], Sb)
         out = model(tg, ms, rm, n_rec=int(rng.integers(0, 3))); l, parts = losses(out, xn)
         opt.zero_grad(); l.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); sched.step(); acc.append([l.item(), parts['fape'], parts['dist']])
@@ -172,6 +199,10 @@ def train(tag, S, steps=2500, B=16, lr=1e-3, seed=0, log_every=50, val_every=250
             a = np.mean(acc, 0); acc = []; hist['step'].append(st); hist['loss'].append(a[0]); hist['fape'].append(a[1]); hist['dist'].append(a[2])
         if st % val_every == 0 or st == steps:
             v, _ = evaluate(model, SPL['val'], S); v['step'] = st; hist['val'].append(v)
+            if (v['exact'], v['lddt']) > best:
+                import copy; best = (v['exact'], v['lddt']); best_sd = copy.deepcopy(model.state_dict()); hist['kept_step'] = st
             print(f'[{tag}] step {st} {time.time() - t0:.0f}s loss {hist["loss"][-1]:.3f} | val exact {v["exact"]:.3f} rmsd {v["rmsd"]:.2f} lddt {v["lddt"]:.3f} prec {v["prec"]:.3f}', flush=True)
+    model.load_state_dict(best_sd); model.eval()
     torch.save(model.state_dict(), W + f'/model_{tag}.pt'); json.dump(hist, open(W + f'/hist_{tag}.json', 'w'))
+    print(f'[{tag}] kept step {hist["kept_step"]}', flush=True)
     return model, hist

@@ -1,5 +1,5 @@
-# Step 2 data: evaluate both trained networks on the held-out test folds and export their internals (viewer.json).
-# Uses the same two networks as the playground: msa_pae_aug (MSA) and single_pae (single sequence).
+# Step 2 data: evaluate both trained networks on the unknown group (sequence only, never trained on) and export their
+# internals (viewer.json). Uses the same two networks as the playground: msa and single.
 import json, numpy as np, torch, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import af_model as A
@@ -7,9 +7,10 @@ from af_model import L, SPL, batch, snap, rmsd, confs
 
 def load(tag):
     m = A.LatticeFold(); m.load_state_dict(torch.load(A.W + f'/model_{tag}.pt')); m.eval(); return m
-mA, mB = load('msa_pae_aug'), load('single_pae')
-test = SPL['test']
+mA, mB = load('msa'), load('single')
+test = SPL['unknown']  # the proteins whose structures are not known
 sumA, resA = A.evaluate(mA, test, 16); sumB, resB = A.evaluate(mB, test, 1)
+homA, _ = A.evaluate(mA, SPL['homology'], 16); homB, _ = A.evaluate(mB, SPL['homology'], 1)
 # effect of recycling (MSA model)
 rec = {r: A.evaluate(mA, test, 16, n_rec=r)[0] for r in [0, 1, 2, 3]}
 # effect of MSA depth at inference (MSA model)
@@ -20,8 +21,8 @@ for p in test:
     d = (trs != p['msa_tok'][0]).sum(1); j = int(np.argmin(d)); c = SPL['train'][j]['fold']
     hom.append({'exact': c == p['fold'], 'rmsd': rmsd(confs[c], np.array(p['coords'], np.float32))})
 homS = {k: float(np.mean([h[k] for h in hom])) for k in ['exact', 'rmsd']}
-print('test MSA model', {k: round(v, 3) for k, v in sumA.items()})
-print('test single-seq', {k: round(v, 3) for k, v in sumB.items()})
+print('unknown group, MSA model', {k: round(v, 3) for k, v in sumA.items()})
+print('unknown group, single-seq', {k: round(v, 3) for k, v in sumB.items()})
 print('homology baseline', {k: round(v, 3) for k, v in homS.items()})
 print('recycles', {r: round(v['exact'], 3) for r, v in rec.items()}, 'depth', {S: round(v['exact'], 3) for S, v in depth.items()})
 
@@ -60,8 +61,8 @@ with torch.no_grad():
                    'pcontact': r3(pc[..., 0].numpy()), 'edist': r3((pc * bins).sum(-1).numpy()), 'cov': cov_map(p['msa'][:64]),
                    'plddt': r3(pl), 'pae': r3(pae), 'ae': r3(ae), 'lddt': r3(A.lddt(out['x'][:1], xn[:1])[0].numpy()), 'snap': confs[c].astype(int).tolist(), 'exact': bool(c == p['fold']),
                    'rmsd': round(resA[i]['rmsd'], 3), 'single': {'x': r3(kab(oB['x'][0].numpy(), xnat)), 'snap': confs[cB].astype(int).tolist(), 'exact': bool(cB == p['fold']), 'rmsd': round(resB[i]['rmsd'], 3)}})
-hist = {k: json.load(open(A.W + f'/hist_{t}.json')) for k, t in [('msa', 'msa_pae_aug'), ('single', 'single_pae')]}
-# calibration of the PAE head over all test proteins
+hist = {k: json.load(open(A.W + f'/hist_{k}.json')) for k in ['msa', 'single']}
+# calibration of the PAE head over all unknown proteins
 pe, te = [], []
 with torch.no_grad():
     for i in range(0, len(test), 32):
@@ -70,7 +71,7 @@ with torch.no_grad():
         pe += (o['pae'].softmax(-1) * cen).sum(-1).ravel().tolist(); te += A.aligned_error(R_, t_, xn).ravel().tolist()
 sumA['pae'] = float(np.mean(pe)); sumA['ae'] = float(np.mean(te)); sumA['pae_corr'] = float(np.corrcoef(pe, te)[0, 1])
 print('PAE mean', round(sumA['pae'], 3), 'true aligned error', round(sumA['ae'], 3), 'corr', round(sumA['pae_corr'], 3))
-outj = {'summary': {'msa': sumA, 'single': sumB, 'homology': homS, 'recycles': rec, 'depth': depth,
+outj = {'summary': {'msa': sumA, 'single': sumB, 'homology': homS, 'homology_group': {'msa': homA, 'single': homB}, 'recycles': rec, 'depth': depth,
                     'n': {k: len(v) for k, v in SPL.items()}, 'folds': {k: len({p['fold'] for p in v}) for k, v in SPL.items()}},
         'per_protein': {'msa': [{k: (bool(v) if k == 'exact' else round(v, 3)) for k, v in r.items()} for r in resA], 'single': [{'exact': bool(r['exact']), 'rmsd': round(r['rmsd'], 3)} for r in resB],
                         'depth': [len(p['msa']) for p in test], 'gap': [p['gap'] for p in test]},

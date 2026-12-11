@@ -31,7 +31,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 </style>
 <header class="strip">
   <h1>Inside a lattice AlphaFold</h1>
-  <p>Step 2: a small AlphaFold, trained on the toy protein universe. It reads a multiple sequence alignment, builds an MSA representation and a pair representation in Evoformer blocks, takes a single representation from the first MSA row, and places the residues with a structure module of invariant point attention, recycling its own output. It never sees the hidden force field, and the test folds were never seen in training.</p>
+  <p>Step 2: a small AlphaFold, trained on the toy protein universe. It reads a multiple sequence alignment, builds an MSA representation and a pair representation in Evoformer blocks, takes a single representation from the first MSA row, and places the residues with a structure module of invariant point attention, recycling its own output. It never sees the hidden force field, and it is trained on only the 577 proteins of known structure, 40% of the universe less a validation set; everything below is measured on proteins it never trained on.</p>
 <nav class="steps" aria-label="Lattice AlphaFold series"><a href="workflow.html">Overview</a><a href="universe.html">1 · The universe</a><a href="inside.html" aria-current="page">2 · Inside the network</a><a href="index.html">3 · Playground</a></nav>
 </header>
 
@@ -58,9 +58,9 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
     <p class="note" id="mnote"></p>
   </div>
   <div class="minis">
-    <div><h3>Training</h3><div class="fig"><svg id="hist"></svg></div><p class="note">Exact folds recovered on the validation folds during training.</p></div>
-    <div><h3>Recycling</h3><div class="fig"><svg id="rec"></svg></div><p class="note">Test accuracy with 0 to 3 extra passes through the network.</p></div>
-    <div><h3>MSA depth</h3><div class="fig"><svg id="dep"></svg></div><p class="note">Test accuracy of the same trained model given 1 to 32 MSA rows.</p></div>
+    <div><h3>Training</h3><div class="fig"><svg id="hist"></svg></div><p class="note">Exact folds recovered on the validation proteins (known structures held out) during training; the best checkpoint is kept.</p></div>
+    <div><h3>Recycling</h3><div class="fig"><svg id="rec"></svg></div><p class="note">Accuracy on the unknown group with 0 to 3 extra passes through the network.</p></div>
+    <div><h3>MSA depth</h3><div class="fig"><svg id="dep"></svg></div><p class="note">Accuracy on the unknown group of the same trained model given 1 to 32 MSA rows.</p></div>
   </div>
 </section>
 
@@ -91,9 +91,9 @@ button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border
 .kv{display:grid;grid-template-columns:auto auto;font-size:14px}.kv div{padding:4px 0;border-bottom:1px solid var(--rule)}.kv div:nth-child(even){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 </style>
 <section class="band ex" id="explorer">
-  <h2>One test protein, through the network</h2>
-  <p>Pick a held-out protein (✓ folded exactly after snapping to the lattice, ✗ not). Step through the recycles and the structure module's layers to watch the fold being built; the panels on the right show the representations it was built from.</p>
-  <div class="pick" id="pick" role="group" aria-label="Test proteins"></div>
+  <h2>One unknown protein, through the network</h2>
+  <p>Pick a protein of the unknown group (✓ folded exactly after snapping to the lattice, ✗ not). Step through the recycles and the structure module's layers to watch the fold being built; the panels on the right show the representations it was built from.</p>
+  <div class="pick" id="pick" role="group" aria-label="Proteins of the unknown group"></div>
   <div class="exg">
     <div class="card">
       <h3 id="sTitle">Structure module</h3>
@@ -194,13 +194,13 @@ function line(s,series,xlab,xs){const W=s.clientWidth,H=s.clientHeight;if(!W)ret
     const l=q.pts[q.pts.length-1];h+=`<text x="${sx(l[0])-4}" y="${sy(l[1])-8}" text-anchor="end" style="fill:var(${q.c})">${q.name}</text>`});s.innerHTML=h}
 
 function drawResults(){const S=V.summary,A=S.msa,B=S.single,Hm=S.homology,n=S.n,fo=S.folds;
-  $('headline').textContent=`With the MSA, ${pct(A.exact)} of unseen test folds come out exactly right; from one sequence, ${pct(B.exact)}`;
-  $('sub').textContent=`${n.test} test proteins in ${fo.test} folds that no training example shared; ${n.train} training proteins in ${fo.train} folds. Predictions are snapped to the closest of the 30,073 lattice conformations before counting a fold as exact.`;
+  $('headline').textContent=`With the MSA, ${pct(A.exact)} of the unknown group come out exactly right; from one sequence, ${pct(B.exact)}`;
+  const HG=S.homology_group;$('sub').textContent=`Unknown group: ${n.unknown} proteins in ${fo.unknown} folds, whose structure is not known and whose sequence search finds no close protein of known structure. Training: ${n.train} known structures in ${fo.train} folds. On the ${n.homology} proteins of the homology group the MSA network gets ${pct(HG.msa.exact)} right and the single-sequence network ${pct(HG.single.exact)}. Predictions are snapped to the closest of the 30,073 lattice conformations before counting a fold as exact.`;
   const rows=[['Exact fold after snapping','exact',v=>pct(v)],['RMSD to native (lattice units)','rmsd',f2],['lDDT','lddt',f2],['Contact precision, top L/2 long-range','prec',f2]];
   const cell=(v,k,fm)=>v===undefined?'<td>–</td>':`<td>${k==='exact'||k==='lddt'||k==='prec'?`<span class="bar" style="width:${Math.round(60*v)}px"></span>`:''}<b>${fm(v)}</b></td>`;
-  $('mtab').innerHTML=`<thead><tr><th>Test set</th><th>With MSA</th><th>Single sequence</th><th>Closest training sequence</th></tr></thead><tbody>`+rows.map(([lab,k,fm])=>`<tr><td>${lab}</td>${cell(A[k],k,fm)}${cell(B[k],k,fm)}${cell(Hm[k],k,fm)}</tr>`).join('')+`</tbody>`;
-  $('mnote').textContent=`Closest training sequence: copy the fold of the training protein with the fewest mismatches, a homology-modelling baseline; it can never be exactly right, because test folds do not occur in training. The hidden physics itself scores 100% by construction. Mean predicted pLDDT on the test set: ${f2(A.plddt)} against a true lDDT of ${f2(A.lddt)}.`+(A.pae!==undefined?` Mean PAE: ${f2(A.pae)} against a true aligned error of ${f2(A.ae)} lattice units (correlation over residue pairs ${f2(A.pae_corr)}).`:'');
-  const hs=V.hist;line($('hist'),[{name:'MSA',c:'--cob',pts:hs.msa.val.map(v=>[v.step,v.exact])},{name:'single',c:'--B',pts:hs.single.val.map(v=>[v.step,v.exact])}],'training step',[0,1500,3000]);
+  $('mtab').innerHTML=`<thead><tr><th>Unknown group</th><th>With MSA</th><th>Single sequence</th><th>Closest training sequence</th></tr></thead><tbody>`+rows.map(([lab,k,fm])=>`<tr><td>${lab}</td>${cell(A[k],k,fm)}${cell(B[k],k,fm)}${cell(Hm[k],k,fm)}</tr>`).join('')+`</tbody>`;
+  $('mnote').textContent=`Closest training sequence: copy the fold of the training protein with the fewest mismatches, a homology-modelling baseline; it is right only when that protein happens to share the fold. The hidden physics itself scores 100% by construction. Mean predicted pLDDT on the unknown group: ${f2(A.plddt)} against a true lDDT of ${f2(A.lddt)}.`+(A.pae!==undefined?` Mean PAE: ${f2(A.pae)} against a true aligned error of ${f2(A.ae)} lattice units (correlation over residue pairs ${f2(A.pae_corr)}).`:'');
+  const hs=V.hist;line($('hist'),[{name:'MSA',c:'--cob',pts:hs.msa.val.map(v=>[v.step,v.exact])},{name:'single',c:'--B',pts:hs.single.val.map(v=>[v.step,v.exact])}],'training step',[0,3000,6000]);
   line($('rec'),[{name:'MSA',c:'--cob',pts:Object.entries(S.recycles).map(([r,v])=>[+r,v.exact])}],'recycles',[0,1,2,3]);
   line($('dep'),[{name:'MSA',c:'--cob',pts:Object.entries(S.depth).map(([d,v])=>[Math.log2(+d),v.exact])}],'MSA rows (log scale)',[0,1,2,3,4,5]);
   $('dep').querySelectorAll('text').forEach(t=>{const v=t.textContent;if(/^[0-5]$/.test(v)&&+t.getAttribute('y')>100)t.textContent=String(2**+v)})}

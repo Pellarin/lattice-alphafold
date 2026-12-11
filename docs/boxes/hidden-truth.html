@@ -8,17 +8,18 @@
 <div class="fig"><svg viewBox="504 604 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
 <p>Because the universe is solved exactly, the right answer is always known. After predicting, you can reveal the native fold
 (grey in the drawing) and compare: the RMSD after superposition, the lDDT, and whether the snapped prediction is <b>exactly</b> the
-native lattice fold. For the example the RMSD is 0.08 lattice units and the fold is exact.</p>
+native lattice fold. For the example the RMSD is 0.04 lattice units and the fold is exact.</p>
 <p>This is the comparison a real structure predictor never gets to make at inference time. Here it lets you check how far to trust
 the confidence: a high pLDDT on a wrong fold, or a low PAE between two parts that are in fact misplaced, are failures you can find and
-study. The example is a training protein, so its near-perfect prediction is an illustration; test proteins and non-proteins are the
+study. The example's structure is known but was held out of training; proteins of the unknown group and non-proteins are the more
 interesting cases.</p>
 <h2>How often the prediction is right</h2>
-<p><img src="../split_summary.png" alt="Correctly folded proteins in the training, validation and test sets" style="width:100%;height:auto"></p>
-<p>Every one of the 1,604 proteins predicted with the MSA network (16 MSA rows, 3 recycles) and compared with its hidden truth. Bar
-length is the number of proteins in each set; the green part is how many come out in exactly the native fold. The network gets 77%
-of the training proteins right, so it is not simply memorising them, and 69% of the test proteins, whose folds it never saw in
-training. Validation (61%) and test are small sets split by fold, so a few difficult folds move their percentages by several points.</p>
+<p><img src="../split_summary.png" alt="Correctly folded proteins in each group" style="width:100%;height:auto"></p>
+<p>Every protein predicted with the MSA network (16 MSA rows, 3 recycles) and compared with its hidden truth; the green part of each
+bar is how many come out in exactly the native fold. Trained on 577 known structures, the network folds 98% of them, 80% of the
+held-out known structures, 85% of the homology group and 70% of the unknown group: 77% of all the proteins whose structure is not
+known. In the unknown group, proteins whose fold some training protein shares come out right 86% of the time, those with a fold
+never seen 62%.</p>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="prediction.html">← Prediction</a><span></span></nav>
 </main></body></html>

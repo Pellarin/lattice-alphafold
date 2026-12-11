@@ -12,8 +12,9 @@ position (x, y). All frames start at the origin (the “black hole” start) and
 representation (taken from MSA row 1), the pair representation, and the distance between points that each residue places in its own
 local frame. Because the geometric part is computed in local frames, the result does not change if the whole molecule is rotated or
 moved. Each residue then predicts a small rotation and shift, applied in its own frame.</p>
-<p>The four panels are the example after layers 1 to 4, superposed on the native fold, with the RMSD to the native falling from 0.32
-to 0.08 lattice units. The whole network is then run again with its own output fed back (<b>recycling</b>, up to 3 times).</p>
+<p>The four panels are the example after layers 1 to 4 of the first pass, superposed on the native fold, with the RMSD to the native
+falling from 0.53 to about 0.2 lattice units. The whole network is then run again with its own output fed back (<b>recycling</b>,
+up to 3 times), which brings the final RMSD of the example to 0.04.</p>
 <p>Frames are only rotated, never reflected, so the network cannot settle for the mirror image of the right fold, which matters
 because the hidden physics is chiral.</p>
 <p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
