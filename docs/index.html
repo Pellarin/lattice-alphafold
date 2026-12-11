@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice AlphaFold Playground</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b10,#e8ebf5);--mute:light-dark(#5b6070,#9aa1b5);--rule:light-dark(#dfe3ee,#232a40);--zone:light-dark(#eef2ff,#111830);--cob:light-dark(#1240e0,#6f8dff);--A:light-dark(#1240e0,#6f8dff);--B:light-dark(#d98a00,#f0b13a);--ok:light-dark(#0f8a7a,#3fd1b9);--bad:light-dark(#e2401b,#ff6a45);--grid:light-dark(#e8ebf3,#1a2036);--truth:light-dark(#9aa0b0,#59607a);
+  --vh:#0053d6;--h:#65cbf3;--lo:#ffdb13;--vlo:#ff7d45}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.note{font-size:13px;color:var(--mute);line-height:1.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.strip{background:var(--cob);color:#fff;padding:18px max(4vw,16px)}
+.strip h1{font-size:clamp(26px,3.4vw,40px);font-weight:600;max-width:30ch;text-wrap:balance}
+.strip p{margin:6px 0 0;max-width:82ch;opacity:.9;font-size:15px}
+</style>
+<header class="strip">
+  <h1>Fold your own sequence</h1>
+  <p>A miniature AlphaFold, trained on a hidden 2D lattice protein universe and running in your browser. Type any 12-residue sequence of A and B. The network builds a structure from the sequence and its multiple sequence alignment, and reports how much to trust it: pLDDT per residue and the predicted aligned error between residues. Then reveal what the hidden physics says.</p>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);grid-template-areas:"stage ctl" "plots ctl";gap:0 clamp(16px,2.5vw,32px);align-items:start}
+.main>.stage{grid-area:stage}.main>.ctls{grid-area:ctl;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}.main>.plots{grid-area:plots}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "ctl" "plots"}.main>.ctls{position:static;max-height:none;overflow:visible;margin-top:16px}}
+.stage{border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.stage .fig{min-height:clamp(340px,56vh,600px)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;border-top:1px solid var(--rule);font-size:13px;color:var(--mute);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:5px;border-radius:50%}
+.vals{position:absolute;top:10px;left:10px;background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid var(--rule);border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.5;display:grid;grid-template-columns:auto auto;gap:0 12px;pointer-events:none}
+.vals b{text-align:right;font-variant-numeric:tabular-nums}
+.ctrlrow{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;padding:10px 14px;border-top:1px solid var(--rule)}
+.ctrlrow label{display:flex;gap:8px;align-items:center}
+.ctrlrow input[type=range]{width:130px;height:32px;accent-color:var(--cob)}.ctrlrow b{color:var(--cob);font-variant-numeric:tabular-nums}
+.ctrlrow input[type=checkbox]{width:18px;height:18px;accent-color:var(--cob)}
+.panel{background:var(--zone);border-radius:6px;padding:16px 18px}
+.panel+.panel{margin-top:14px}
+.panel h3{font-size:15px;margin:0 0 8px}
+.ctl{margin-bottom:12px}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:500}
+.ctl label b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--cob)}
+.ctl small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:2px}
+input[type=range]{width:100%;height:32px;accent-color:var(--cob);margin:2px 0 0}
+input[type=text]{width:100%;min-height:48px;font:20px "JetBrains Mono",monospace;letter-spacing:.18em;padding:0 10px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-transform:uppercase}
+textarea{width:100%;height:150px;font:14px/1.35 "JetBrains Mono",monospace;letter-spacing:.12em;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px;text-transform:uppercase}
+.sel{width:100%;min-height:44px;font:16px Inter,sans-serif;margin-top:4px;padding:0 10px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:6px;border:1px solid var(--cob);background:transparent;color:var(--cob);cursor:pointer}
+button.pri{background:var(--cob);color:#fff}button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+.nums{display:grid;grid-template-columns:auto auto;gap:0;font-size:14px}
+.nums div{padding:6px 0;border-bottom:1px solid var(--rule)}
+.nums div:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(14px,2vw,24px);margin-top:clamp(18px,2.5vw,28px)}
+.diag h2{font-size:18px;margin-bottom:4px}.diag p{margin:0 0 8px;color:var(--mute);font-size:13px}
+.diag .fig{min-height:250px;border:1px solid var(--rule);border-radius:6px}
+.truth{margin-top:clamp(18px,2.5vw,28px);border:1px solid var(--rule);border-radius:6px;padding:16px}
+.truth h2{font-size:20px;margin-bottom:6px}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start}
+@media(max-width:620px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+.memb{margin:8px 0 0;font-size:14px;line-height:1.4}.memb b{display:inline-block;padding:2px 8px;border-radius:4px;color:#fff;font-weight:600;margin-right:6px}
+.verdict{font:600 17px "Space Grotesk",Inter,sans-serif;margin:8px 0}
+</style>
+<section class="band main">
+  <div class="stage">
+    <div class="fig"><svg id="fig" role="img" aria-label="Predicted structure on the lattice, coloured by pLDDT"></svg><div class="vals" id="vals"></div></div>
+    <div class="ctrlrow">
+      <label for="rc">Recycle <b id="rcV">3</b><input type="range" id="rc" min="0" max="3" step="1" value="3"></label>
+      <label for="ly">Layer <b id="lyV">4</b><input type="range" id="ly" min="1" max="4" step="1" value="4"></label>
+      <button id="play">Play</button>
+      <label><input type="checkbox" id="showSnap" checked> snapped to the lattice</label>
+      <label><input type="checkbox" id="showTruth"> hidden truth</label>
+    </div>
+    <div class="legend"><span>pLDDT</span><span><i style="background:var(--vh)"></i>&gt; 90</span><span><i style="background:var(--h)"></i>70–90</span><span><i style="background:var(--lo)"></i>50–70</span><span><i style="background:var(--vlo)"></i>&lt; 50</span><span>· ringed bead = residue 1 · letters inside: A or B</span></div>
+  </div>
+  <div class="ctls">
+    <div class="panel">
+      <h3>Sequence</h3>
+      <div class="ctl"><label for="seq">12 residues, A or B</label><input type="text" id="seq" maxlength="12" value="" autocomplete="off" spellcheck="false" aria-describedby="seqnote"><small id="seqnote"></small><p class="memb" id="memb" aria-live="polite"></p></div>
+      <div class="btns"><button id="rTest">Test protein</button><button id="rAny">Any sequence</button><button id="rDis">Non-folder</button><button id="mut">Mutate one</button></div>
+    </div>
+    <div class="panel">
+      <h3>Alignment and model</h3>
+      <div class="ctl"><label for="model">Network</label><select id="model" class="sel"><option value="msa">Trained with MSAs (16 rows)</option><option value="single">Trained on single sequences</option></select></div>
+      <div class="ctl" id="msaCtl"><label for="msrc">MSA</label><select id="msrc" class="sel"><option value="db">Search the sequence database</option><option value="none">No MSA, query only</option><option value="edit">Edit the MSA by hand</option></select>
+        <label for="dep" style="margin-top:8px">MSA rows <b id="depV"></b></label><input type="range" id="dep" min="1" max="32" step="1" value="16"><small id="msanote"></small>
+        <textarea id="msa" aria-label="MSA rows, one per line" readonly></textarea></div>
+      <div class="ctl"><label for="nrec">Recycles <b id="nrecV">3</b></label><input type="range" id="nrec" min="0" max="3" step="1" value="3"></div>
+      <div class="btns"><button class="pri" id="go">Predict</button></div>
+      <p class="note" id="status">Loading the network…</p>
+    </div>
+    <div class="panel"><div class="nums" id="nums"></div></div>
+  </div>
+  <div class="plots">
+    <div class="diag">
+      <div><h2>pLDDT per residue</h2><p>How well the network expects each residue's local environment to match the truth (0–100).</p><div class="fig"><svg id="plp"></svg></div></div>
+      <div><h2>Predicted aligned error</h2><p>Row i, column j: expected error of residue j's position, in lattice units, when the prediction and the truth are superposed on residue i.</p><div class="fig"><svg id="pae"></svg></div></div>
+      <div><h2>Contacts</h2><p>Distogram P(contact) above the diagonal; below it, contacts of the snapped prediction (or of the hidden truth, once revealed).</p><div class="fig"><svg id="con"></svg></div></div>
+    </div>
+    <div class="truth">
+      <h2>What the hidden physics says</h2>
+      <div class="btns" style="margin:0 0 8px"><button id="reveal">Reveal the true fold</button></div>
+      <div class="tgrid" id="tgrid" hidden><div><p class="verdict" id="verdict"></p><div class="nums" id="tnums"></div></div><p class="note" id="tnote"></p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.ex .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,48px);max-width:1240px}
+@media(max-width:820px){.ex .cols{grid-template-columns:minmax(0,1fr)}}
+.ctab{border-collapse:collapse;font-size:14px;margin:6px 0 10px;background:var(--bg)}.ctab th,.ctab td{padding:6px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}.ctab th{color:var(--mute);font-weight:600;font-size:13px}
+.ex{background:var(--zone)}.ex h2{font-size:22px;margin:0 0 8px}.ex h3{font-size:16px;margin:16px 0 4px}.ex p{max-width:68ch;margin:0 0 8px}
+</style>
+<section class="band ex">
+  <div class="cols">
+    <div>
+      <h2>Reading the confidence</h2>
+      <h3>pLDDT</h3>
+      <p>A head on the single representation predicts each residue's own lDDT: the fraction of distances to its native neighbours (within 3 lattice units) that the prediction preserves, at tolerances of 0.25, 0.5, 1 and 2. The colours follow AlphaFold's scale. <span id="calib"></span></p>
+      <div style="overflow-x:auto"><table class="ctab" id="caltab"></table></div>
+      <h3>Predicted aligned error</h3>
+      <p>A head on the pair representation predicts, for every pair, the error that FAPE measures: superpose prediction and truth on residue i's frame and see how far residue j lands from where it should. A block of low error means a part whose internal arrangement is trusted, even when its placement against the rest is not. The pTM-like score summarises the matrix as AlphaFold's pTM does, with the distance scale d₀ set to 1 lattice unit.</p>
+      <h3>Where the MSA comes from</h3>
+      <p>In this universe the sequence database is all 4,096 sequences of length 12. "Search the database" returns the sequences that evolution would have found compatible with the query's structure, by the same rule used to build the training MSAs: their own ground state is within 2 energy units of being this fold. It is an idealised MSA: a real search finds homologues by sequence similarity, with noise and gaps.</p>
+    </div>
+    <div>
+      <h2>Things to try</h2>
+      <h3>Take the MSA away</h3>
+      <p>Pick a test protein, then set the MSA rows to 1 or switch to "No MSA". The structure usually falls apart and the pLDDT drops with it. The single-sequence network does better without an MSA but rarely reaches the right fold.</p>
+      <h3>A sequence that does not fold</h3>
+      <p>"Non-folder" picks a sequence whose ground state has close competitors: in nature it would be disordered. A well-calibrated network should say so with low pLDDT and high PAE. Training only showed it foldable proteins, so this is out of distribution.</p>
+      <h3>Mutate and edit</h3>
+      <p>Mutate one residue at a time and watch confidence and structure respond. Edit the MSA by hand: delete rows, add your own sequences, or paste sequences of another fold and see how much the alignment, rather than the query, drives the prediction.</p>
+      <h3>Memorisation</h3>
+      <p>The truth panel says whether a sequence was a training protein. Test proteins and their folds were never seen; compare how the network does on them and on training proteins.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+// Forward pass of the lattice mini-AlphaFold in plain JavaScript (mirrors af_model.py, batch of one, no MSA padding).
+function makeNet(buf, man) {
+  const L = 12, H = 4, CA = 8, IH = 4, IC = 16, PQ = 4, PV = 4;
+  const BINS = [], PAE_BINS = [];
+  for (let k = 0; k < 17; k++) BINS.push(1.25 + 0.5 * k);
+  for (let k = 0; k < 15; k++) PAE_BINS.push(0.25 + 0.25 * k);
+  const P = n => { const e = man[n]; if (!e) throw new Error('missing weight ' + n); const sz = e[1].reduce((a, b) => a * b, 1); return { d: buf.subarray(e[0], e[0] + sz), sh: e[1] } };
+  const has = n => !!man[n];
+  const lin = (x, R, nm) => {
+    const w = P(nm + '.weight'), b = has(nm + '.bias') ? P(nm + '.bias').d : null, O = w.sh[0], I = w.sh[1], y = new Float32Array(R * O), W = w.d;
+    for (let r = 0; r < R; r++) { const xo = r * I; for (let o = 0; o < O; o++) { let s = b ? b[o] : 0; const wo = o * I; for (let k = 0; k < I; k++) s += x[xo + k] * W[wo + k]; y[r * O + o] = s } }
+    return y
+  };
+  const ln = (x, R, nm) => {
+    const w = P(nm + '.weight').d, b = P(nm + '.bias').d, D = w.length, y = new Float32Array(R * D);
+    for (let r = 0; r < R; r++) { let m = 0, v = 0; for (let k = 0; k < D; k++) m += x[r * D + k]; m /= D; for (let k = 0; k < D; k++) { const d = x[r * D + k] - m; v += d * d } v /= D; const iv = 1 / Math.sqrt(v + 1e-5);
+      for (let k = 0; k < D; k++) y[r * D + k] = (x[r * D + k] - m) * iv * w[k] + b[k] }
+    return y
+  };
+  const sig = v => 1 / (1 + Math.exp(-v));
+  const addIn = (a, b) => { for (let k = 0; k < a.length; k++) a[k] += b[k]; return a };
+  const trans = (x, R, nm) => { const h = lin(ln(x, R, nm + '.net.0'), R, nm + '.net.1'); for (let k = 0; k < h.length; k++) if (h[k] < 0) h[k] = 0; return lin(h, R, nm + '.net.3') };
+  const softmaxIn = (a, o, n, st = 1) => { let m = -Infinity; for (let k = 0; k < n; k++) m = Math.max(m, a[o + k * st]); let s = 0; for (let k = 0; k < n; k++) { const e = Math.exp(a[o + k * st] - m); a[o + k * st] = e; s += e } for (let k = 0; k < n; k++) a[o + k * st] /= s };
+  const cm = P('mm.weight').sh[1], cz = P('zi.weight').sh[1], cs = P('single.weight').sh[0];
+
+  function rowAttn(m, z, S, nm, keep) {
+    const x = ln(m, S * L, nm + '.ln'), qkvg = lin(x, S * L, nm + '.qkvg'), zb = lin(ln(z, L * L, nm + '.lz'), L * L, nm + '.b'), HC = H * CA, out = new Float32Array(S * L * HC), lg = new Float32Array(L), att = keep ? new Float32Array(L * L) : null;
+    const g = (s, i, a, h, c) => qkvg[(s * L + i) * 4 * HC + a * HC + h * CA + c];
+    for (let s = 0; s < S; s++) for (let h = 0; h < H; h++) for (let i = 0; i < L; i++) {
+      for (let j = 0; j < L; j++) { let d = 0; for (let c = 0; c < CA; c++) d += g(s, i, 0, h, c) * g(s, j, 1, h, c); lg[j] = d / Math.sqrt(CA) + zb[(i * L + j) * H + h] }
+      softmaxIn(lg, 0, L); if (att) for (let j = 0; j < L; j++) att[i * L + j] += lg[j] / (S * H);
+      for (let c = 0; c < CA; c++) { let v = 0; for (let j = 0; j < L; j++) v += lg[j] * g(s, j, 2, h, c); out[(s * L + i) * HC + h * CA + c] = sig(g(s, i, 3, h, c)) * v }
+    }
+    return { y: lin(out, S * L, nm + '.o'), att }
+  }
+  function colAttn(m, S, nm) {
+    const x = ln(m, S * L, nm + '.ln'), qkvg = lin(x, S * L, nm + '.qkvg'), HC = H * CA, out = new Float32Array(S * L * HC), lg = new Float32Array(S);
+    const g = (s, i, a, h, c) => qkvg[(s * L + i) * 4 * HC + a * HC + h * CA + c];
+    for (let i = 0; i < L; i++) for (let h = 0; h < H; h++) for (let s = 0; s < S; s++) {
+      for (let t = 0; t < S; t++) { let d = 0; for (let c = 0; c < CA; c++) d += g(s, i, 0, h, c) * g(t, i, 1, h, c); lg[t] = d / Math.sqrt(CA) }
+      softmaxIn(lg, 0, S);
+      for (let c = 0; c < CA; c++) { let v = 0; for (let t = 0; t < S; t++) v += lg[t] * g(t, i, 2, h, c); out[(s * L + i) * HC + h * CA + c] = sig(g(s, i, 3, h, c)) * v }
+    }
+    return lin(out, S * L, nm + '.o')
+  }
+  function opm(m, S, nm) {
+    const x = ln(m, S * L, nm + '.ln'), a = lin(x, S * L, nm + '.a'), b = lin(x, S * L, nm + '.b'), c8 = a.length / (S * L), o = new Float32Array(L * L * c8 * c8);
+    for (let i = 0; i < L; i++) for (let j = 0; j < L; j++) for (let c = 0; c < c8; c++) for (let d = 0; d < c8; d++) { let v = 0; for (let s = 0; s < S; s++) v += a[(s * L + i) * c8 + c] * b[(s * L + j) * c8 + d]; o[((i * L + j) * c8 + c) * c8 + d] = v / S }
+    return lin(o, L * L, nm + '.o')
+  }
+  function triMul(z, nm, out) {
+    const x = ln(z, L * L, nm + '.ln'), p = lin(x, L * L, nm + '.p'), C = p.length / (L * L * 4), a = new Float32Array(L * L * C), b = new Float32Array(L * L * C);
+    for (let r = 0; r < L * L; r++) for (let c = 0; c < C; c++) { const o = r * 4 * C; a[r * C + c] = sig(p[o + C + c]) * p[o + c]; b[r * C + c] = sig(p[o + 3 * C + c]) * p[o + 2 * C + c] }
+    const t = new Float32Array(L * L * C);
+    for (let i = 0; i < L; i++) for (let j = 0; j < L; j++) for (let c = 0; c < C; c++) { let v = 0; for (let k = 0; k < L; k++) v += out ? a[(i * L + k) * C + c] * b[(j * L + k) * C + c] : a[(k * L + i) * C + c] * b[(k * L + j) * C + c]; t[(i * L + j) * C + c] = v }
+    const o = lin(ln(t, L * L, nm + '.lo'), L * L, nm + '.o'), g = lin(x, L * L, nm + '.g');
+    for (let k = 0; k < o.length; k++) o[k] *= sig(g[k]);
+    return o
+  }
+  function ipa(x, zz, R, t, keep) {
+    const nm = 'sm.ipa', qkv = lin(x, L, nm + '.qkv'), qkp = lin(x, L, nm + '.qkp'), vp = lin(x, L, nm + '.vp'), bz = lin(zz, L * L, nm + '.bz'), gam = P(nm + '.gamma').d;
+    const HC = IH * IC, glob = (i, px, py) => [R[i][0] * px + R[i][1] * py + t[i][0], R[i][2] * px + R[i][3] * py + t[i][1]];
+    const qg = [], kg = [], vg = [];
+    for (let i = 0; i < L; i++) { qg.push([]); kg.push([]); vg.push([]);
+      for (let h = 0; h < IH; h++) { for (let p = 0; p < PQ; p++) { const oq = i * 2 * IH * PQ * 2 + h * PQ * 2 + p * 2, ok = oq + IH * PQ * 2; qg[i].push(glob(i, qkp[oq], qkp[oq + 1])); kg[i].push(glob(i, qkp[ok], qkp[ok + 1])) }
+        for (let p = 0; p < PV; p++) { const ov = i * IH * PV * 2 + h * PV * 2 + p * 2; vg[i].push(glob(i, vp[ov], vp[ov + 1])) } } }
+    const wC = Math.sqrt(2 / (9 * PQ)), sp = v => Math.log1p(Math.exp(v)), outD = IH * (IC + cz + PV * 3), out = new Float32Array(L * outD), lg = new Float32Array(L), att = keep ? new Float32Array(L * L) : null;
+    for (let i = 0; i < L; i++) for (let h = 0; h < IH; h++) {
+      for (let j = 0; j < L; j++) { let d = 0; for (let c = 0; c < IC; c++) d += qkv[i * 3 * HC + h * IC + c] * qkv[j * 3 * HC + HC + h * IC + c]; let d2 = 0;
+        for (let p = 0; p < PQ; p++) { const a = qg[i][h * PQ + p], b = kg[j][h * PQ + p]; d2 += (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 }
+        lg[j] = Math.sqrt(1 / 3) * (d / Math.sqrt(IC) + bz[(i * L + j) * IH + h] - sp(gam[h]) * wC / 2 * d2) }
+      softmaxIn(lg, 0, L); if (att) for (let j = 0; j < L; j++) att[i * L + j] += lg[j] / IH;
+      const o0 = i * outD;
+      for (let c = 0; c < IC; c++) { let v = 0; for (let j = 0; j < L; j++) v += lg[j] * qkv[j * 3 * HC + 2 * HC + h * IC + c]; out[o0 + h * IC + c] = v }
+      for (let c = 0; c < cz; c++) { let v = 0; for (let j = 0; j < L; j++) v += lg[j] * zz[(i * L + j) * cz + c]; out[o0 + IH * IC + h * cz + c] = v }
+      for (let p = 0; p < PV; p++) { let gx = 0, gy = 0; for (let j = 0; j < L; j++) { gx += lg[j] * vg[j][h * PV + p][0]; gy += lg[j] * vg[j][h * PV + p][1] }
+        const dx = gx - t[i][0], dy = gy - t[i][1], lx = R[i][0] * dx + R[i][2] * dy, ly = R[i][1] * dx + R[i][3] * dy, base = o0 + IH * IC + IH * cz;
+        out[base + h * PV * 2 + p * 2] = lx; out[base + h * PV * 2 + p * 2 + 1] = ly; out[base + IH * PV * 2 + h * PV + p] = Math.hypot(lx, ly) }
+    }
+    return { y: lin(out, L, nm + '.o'), att }
+  }
+  function structure(s, z, keep) {
+    let x = lin(ln(s, L, 'sm.ls'), L, 'sm.inp'); const zz = ln(z, L * L, 'sm.lz');
+    let R = Array.from({ length: L }, () => [1, 0, 0, 1]), t = Array.from({ length: L }, () => [0, 0]); const traj = []; let att = null;
+    for (let l = 0; l < 4; l++) {
+      const ip = ipa(x, zz, R, t, keep && l === 3); if (ip.att) att = ip.att;
+      x = ln(addIn(x, ip.y), L, 'sm.l1'); x = ln(addIn(x, trans(x, L, 'sm.tr')), L, 'sm.l2'); const u = lin(x, L, 'sm.bb');
+      const nR = [], nt = [];
+      for (let i = 0; i < L; i++) { const r = R[i], du = [u[i * 3 + 1], u[i * 3 + 2]], th = u[i * 3], c = Math.cos(th), sn = Math.sin(th);
+        nt.push([t[i][0] + r[0] * du[0] + r[1] * du[1], t[i][1] + r[2] * du[0] + r[3] * du[1]]);
+        nR.push([r[0] * c + r[1] * sn, -r[0] * sn + r[1] * c, r[2] * c + r[3] * sn, -r[2] * sn + r[3] * c]) }
+      R = nR; t = nt; traj.push({ x: t.map(p => p.slice()), R: R.map(r => r.slice()) })
+    }
+    return { x, traj, att }
+  }
+  // tgt: Int array (L); msa: array of S arrays (L) with tokens 0=A 1=B; returns per-recycle internals and final heads
+  function run(tgt, msa, nRec = 3, onRecycle) {
+    const S = msa.length, recs = []; let pm0 = null, pz = null, px = null, z = null, sm = null;
+    const mm = P('mm.weight').d, mt = P('mt.weight').d, zi = P('zi.weight').d, zj = P('zj.weight').d, rp = P('rp.weight').d, rd = P('rd.weight').d;
+    for (let r = 0; r <= nRec; r++) {
+      let m = new Float32Array(S * L * cm); z = new Float32Array(L * L * cz);
+      for (let s = 0; s < S; s++) for (let i = 0; i < L; i++) for (let c = 0; c < cm; c++) m[(s * L + i) * cm + c] = mm[msa[s][i] * cm + c] + mt[tgt[i] * cm + c];
+      for (let i = 0; i < L; i++) for (let j = 0; j < L; j++) for (let c = 0; c < cz; c++) z[(i * L + j) * cz + c] = zi[tgt[i] * cz + c] + zj[tgt[j] * cz + c] + rp[(i - j + L - 1) * cz + c];
+      if (pm0) {
+        const a = ln(pm0, L, 'rm'); for (let k = 0; k < L * cm; k++) m[k] += a[k];
+        const b = ln(pz, L * L, 'rz'); for (let k = 0; k < b.length; k++) z[k] += b[k];
+        for (let i = 0; i < L; i++) for (let j = 0; j < L; j++) { const d = Math.hypot(px[i][0] - px[j][0], px[i][1] - px[j][1]); let bi = 0; while (bi < BINS.length && BINS[bi] < d) bi++; for (let c = 0; c < cz; c++) z[(i * L + j) * cz + c] += rd[bi * cz + c] }
+      }
+      let rowAtt = null; const nb = Object.keys(man).filter(k => /^blocks\.\d+\.row\.o\.weight$/.test(k)).length;
+      for (let bk = 0; bk < nb; bk++) { const nm = 'blocks.' + bk;
+        const ra = rowAttn(m, z, S, nm + '.row', bk === nb - 1); addIn(m, ra.y); if (ra.att) rowAtt = ra.att;
+        addIn(m, colAttn(m, S, nm + '.col')); addIn(m, trans(m, S * L, nm + '.tm'));
+        addIn(z, opm(m, S, nm + '.opm')); addIn(z, triMul(z, nm + '.tout', true)); addIn(z, triMul(z, nm + '.tin', false)); addIn(z, trans(z, L * L, nm + '.tz')) }
+      const m0 = m.slice(0, L * cm); sm = structure(lin(m0, L, 'single'), z, true);
+      pm0 = m0; pz = z.slice(); px = sm.traj[3].x;
+      const rec = { traj: sm.traj.map(q => q.x), m0, z: z.slice(), s: sm.x, rowAtt, ipaAtt: sm.att }; recs.push(rec); if (onRecycle) onRecycle(r, rec);
+    }
+    // heads on the last recycle
+    const zs = new Float32Array(L * L * cz); for (let i = 0; i < L; i++) for (let j = 0; j < L; j++) for (let c = 0; c < cz; c++) zs[(i * L + j) * cz + c] = 0.5 * (z[(i * L + j) * cz + c] + z[(j * L + i) * cz + c]);
+    const dist = lin(zs, L * L, 'dist'), nd = dist.length / (L * L); for (let r = 0; r < L * L; r++) softmaxIn(dist, r * nd, nd);
+    const pae = lin(z, L * L, 'pae'), np = pae.length / (L * L); for (let r = 0; r < L * L; r++) softmaxIn(pae, r * np, np);
+    const h = lin(ln(sm.x, L, 'plddt.0'), L, 'plddt.1'); for (let k = 0; k < h.length; k++) if (h[k] < 0) h[k] = 0; const pl = lin(h, L, 'plddt.3'), nl = pl.length / L; for (let i = 0; i < L; i++) softmaxIn(pl, i * nl, nl);
+    const plddt = Array.from({ length: L }, (_, i) => { let v = 0; for (let k = 0; k < nl; k++) v += pl[i * nl + k] * (k + 0.5) / nl; return v });
+    const paeC = [0.125]; for (let k = 1; k < np - 1; k++) paeC.push(PAE_BINS[k - 1] + 0.125); paeC.push(4.0);
+    const paeE = Array.from({ length: L }, (_, i) => Array.from({ length: L }, (_, j) => { let v = 0; for (let k = 0; k < np; k++) v += pae[(i * L + j) * np + k] * paeC[k]; return v }));
+    const pcontact = Array.from({ length: L }, (_, i) => Array.from({ length: L }, (_, j) => dist[(i * L + j) * nd]));
+    let ptm = 0; for (let i = 0; i < L; i++) { let v = 0; for (let j = 0; j < L; j++) for (let k = 0; k < np; k++) v += pae[(i * L + j) * np + k] / (1 + paeC[k] ** 2); ptm = Math.max(ptm, v / L) }
+    return { recs, x: recs[recs.length - 1].traj[3], plddt, pae: paeE, pcontact, ptm }
+  }
+  return { run, L }
+}
+if (typeof module !== 'undefined') module.exports = { makeNet };
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=12,DX=[1,0,-1,0],DY=[0,1,0,-1];
+let NET={},DB=null,SUM=null,CONF=null,res=null,cur=null,timer=null,showT=false;
+
+// ---------- lattice conformations (same enumeration as the dataset generator) ----------
+function enumerate(N){const T=[],dirs=new Int8Array(N),occ=new Map(),xs=new Int16Array(N),ys=new Int16Array(N),key=(x,y)=>(x+64)*256+(y+64);
+  occ.set(key(0,0),0);xs[1]=1;occ.set(key(1,0),1);dirs[0]=0;
+  const rec=k=>{if(k===N-1){const c=[];for(let i=0;i<N;i++)c.push([xs[i],ys[i]]);T.push(c);return}
+    for(let d=0;d<4;d++){if((d+2)%4===dirs[k-1])continue;const x=xs[k]+DX[d],y=ys[k]+DY[d],kk=key(x,y);if(occ.has(kk))continue;xs[k+1]=x;ys[k+1]=y;dirs[k]=d;occ.set(kk,k+1);rec(k+1);occ.delete(kk)}};
+  rec(1);return T}
+function centred(c){let mx=0,my=0;c.forEach(p=>{mx+=p[0];my+=p[1]});mx/=c.length;my/=c.length;return c.map(p=>[p[0]-mx,p[1]-my])}
+function snap(x){const p=centred(x);let pn=0;p.forEach(q=>pn+=q[0]**2+q[1]**2);let best=Infinity,bc=-1;
+  for(let c=0;c<CONF.c.length;c++){const C=CONF.c[c];let A=0,B=0;for(let i=0;i<L;i++){A+=C[i][0]*p[i][0]+C[i][1]*p[i][1];B+=C[i][0]*p[i][1]-C[i][1]*p[i][0]}const r=CONF.n[c]+pn-2*Math.hypot(A,B);if(r<best){best=r;bc=c}}
+  return{c:bc,rmsd:Math.sqrt(Math.max(best,0)/L)}}
+function align(x,ref){const a=centred(x),cr=ref.reduce((s,p)=>[s[0]+p[0]/L,s[1]+p[1]/L],[0,0]);let A=0,B=0;
+  a.forEach((p,i)=>{const b=[ref[i][0]-cr[0],ref[i][1]-cr[1]];A+=p[0]*b[0]+p[1]*b[1];B+=p[0]*b[1]-p[1]*b[0]});const th=Math.atan2(B,A),co=Math.cos(th),si=Math.sin(th);
+  return a.map(p=>[co*p[0]-si*p[1]+cr[0],si*p[0]+co*p[1]+cr[1]])}
+const rmsdTo=(x,ref)=>{const y=align(x,ref);return Math.sqrt(y.reduce((s,p,i)=>s+(p[0]-ref[i][0])**2+(p[1]-ref[i][1])**2,0)/L)};
+function lddt(x,ref){const out=[];for(let i=0;i<L;i++){let n=0,s=0;for(let j=0;j<L;j++){if(i===j)continue;const dn=Math.hypot(ref[i][0]-ref[j][0],ref[i][1]-ref[j][1]);if(dn>3.01)continue;const dp=Math.hypot(x[i][0]-x[j][0],x[i][1]-x[j][1]),e=Math.abs(dp-dn);n++;s+=[0.25,0.5,1,2].filter(t=>e<t).length/4}out.push(n?s/n:1)}return out}
+
+// ---------- sequences and database ----------
+const toIdx=s=>Array.from(s).reduce((a,ch,i)=>a|((ch==='B'?1:0)<<i),0);
+const fromIdx=m=>Array.from({length:L},(_,i)=>(m>>i)&1?'B':'A').join('');
+const tok=s=>Array.from(s).map(ch=>ch==='B'?1:0);
+const valid=s=>/^[AB]{12}$/.test(s);
+function msaRows(){const q=$('seq').value.toUpperCase();if($('model').value==='single')return[q];const src=$('msrc').value;
+  if(src==='none')return[q];if(src==='edit'){const rows=$('msa').value.toUpperCase().split(/\s+/).filter(valid);return[q,...rows.filter((r,i)=>i>0||r!==q)].slice(0,64)}
+  const d=DB.seqs[toIdx(q)];return[q,...d.msa.map(fromIdx)].slice(0,+$('dep').value)}
+function fillMSA(){const rows=msaRows(),src=$('msrc').value;if(src!=='edit')$('msa').value=rows.join('\n');$('msa').readOnly=src!=='edit';
+  const q=$('seq').value.toUpperCase();if(valid(q)){const d=DB.seqs[toIdx(q)];$('msanote').textContent=$('model').value==='single'?'The single-sequence network reads the query only.':src==='db'?`${d.n} compatible sequences in the database; using ${rows.length-1} besides the query.`:src==='none'?'Only the query: the MSA network is out of its depth here.':`${rows.length} rows (query first). Lines that are not 12 letters of A and B are ignored.`}
+  $('dep').disabled=src!=='db'||$('model').value==='single';$('msrc').disabled=$('model').value==='single';$('depV').textContent=$('dep').value}
+
+// ---------- prediction ----------
+function predict(){const q=$('seq').value.toUpperCase();if(!valid(q)){$('seqnote').textContent='Exactly 12 letters, A or B.';return}
+  const net=NET[$('model').value];if(!net)return;const rows=msaRows(),t0=performance.now();
+  const out=net.run(tok(q),rows.map(tok),+$('nrec').value);const sn=snap(out.x);
+  res={q,rows:rows.length,out,snap:sn,ms:performance.now()-t0};
+  {const d=DB.seqs[toIdx(q)],lab=[['Not in the dataset','--truth','its ground state is not unique enough to count as a protein, so the network never saw it'],['Training protein','--bad','the network was trained on this sequence and its structure'],['Validation protein','--B','held out; used only to monitor training, its fold never trained on'],['Test protein','--ok','held out; its fold was never seen in training']][d.sp];
+   const trRows=rows.slice(1).filter(r=>DB.seqs[toIdx(r)].sp===1).length;
+   $('memb').innerHTML=`<b style="background:var(${lab[1]})">${lab[0]}</b>${lab[2]}.${rows.length>1?` ${trRows} of the ${rows.length-1} other MSA rows are training proteins.`:''}`}$('rc').max=$('nrec').value;$('rc').value=$('nrec').value;$('ly').value=4;
+  $('status').textContent=`Predicted in ${Math.round(res.ms)} ms with ${rows.length} MSA row${rows.length>1?'s':''} and ${$('nrec').value} recycle${$('nrec').value==='1'?'':'s'}.`;drawAll()}
+const plc=v=>v>0.9?'--vh':v>0.7?'--h':v>0.5?'--lo':'--vlo';
+function truthOf(q){const d=DB.seqs[toIdx(q)];return{d,coords:CONF.raw[d.f]}}
+
+function drawFig(){const s=$('fig'),W=s.clientWidth,H=s.clientHeight;if(!W||!res)return;const o=res.out,r=+$('rc').value,l=+$('ly').value,x=o.recs[r].traj[l-1],tr=truthOf(res.q);
+  const ref=CONF.raw[res.snap.c],X=align(x,ref),snapC=ref,truthC=showT?align(tr.coords,ref):null,all=[...X,...snapC,...(truthC||[])];
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;all.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+  const sc=Math.min(W/(x1-x0+2.6),H/(y1-y0+2.6)),ox=W/2-(x0+x1)/2*sc,oy=H/2+(y0+y1)/2*sc,P=p=>[ox+p[0]*sc,oy-p[1]*sc];let h='';
+  for(let gx=Math.floor(x0-2);gx<=x1+2;gx++)h+=`<line x1="${P([gx,0])[0]}" x2="${P([gx,0])[0]}" y1="0" y2="${H}" stroke="var(--grid)"/>`;for(let gy=Math.floor(y0-2);gy<=y1+2;gy++)h+=`<line y1="${P([0,gy])[1]}" y2="${P([0,gy])[1]}" x1="0" x2="${W}" stroke="var(--grid)"/>`;
+  const poly=(pts,att)=>`<polyline points="${pts.map(P).map(q=>q.join(',')).join(' ')}" fill="none" ${att}/>`;
+  if(truthC)h+=poly(truthC,'stroke="var(--ok)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".35"');
+  if($('showSnap').checked)h+=poly(snapC,'stroke="var(--truth)" stroke-width="2" stroke-dasharray="6 4"');
+  h+=poly(X,'stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"');
+  const rr=Math.max(7,Math.min(13,sc*0.24));
+  h+=X.map(P).map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${rr}" fill="var(${plc(o.plddt[i])})" stroke="var(--ink)" stroke-width="${i===0?2.5:0.8}"/><text x="${q[0]}" y="${q[1]+4}" text-anchor="middle" style="fill:#0b0b10;stroke:none;font-size:11px;font-weight:600">${res.q[i]}</text>`).join('');
+  h+=`<text x="10" y="${H-10}">recycle ${r}, layer ${l}${truthC?' · green band: hidden truth':''}${$('showSnap').checked?' · dashed: closest lattice fold':''}</text>`;s.innerHTML=h;
+  const mp=o.plddt.reduce((a,b)=>a+b,0)/L;
+  $('vals').innerHTML=`<span>mean pLDDT</span><b style="color:var(${plc(mp)})">${Math.round(100*mp)}</b><span>pTM-like</span><b>${o.ptm.toFixed(2)}</b><span>mean PAE</span><b>${(o.pae.flat().reduce((a,b)=>a+b,0)/(L*L)).toFixed(2)}</b><span>off-lattice</span><b>${res.snap.rmsd.toFixed(2)}</b>`;
+  $('rcV').textContent=r;$('lyV').textContent=l}
+function heat(s,M,lo,opt){const W=s.clientWidth,H=s.clientHeight;if(!W)return;const m={l:26,t:8,r:8,b:26},cs=Math.min((W-m.l-m.r)/L,(H-m.t-m.b)/L),ox=m.l+((W-m.l-m.r)-cs*L)/2,oy=m.t;let h='';
+  for(let i=0;i<L;i++)for(let j=0;j<L;j++){let f,op=1;if(opt.full){const v=M[i][j];f=opt.col(v)}else if(i<j){f='var(--cob)';op=M[i][j]}else if(i>j){f='var(--ink)';op=lo?lo[i][j]:0}else f='var(--rule)';
+    h+=`<rect x="${ox+j*cs}" y="${oy+i*cs}" width="${cs-0.5}" height="${cs-0.5}" fill="${f}" fill-opacity="${(+op).toFixed(2)}"><title>${i+1}, ${j+1}: ${opt.full?M[i][j].toFixed(2):(i<j?M[i][j].toFixed(2):lo&&lo[i][j]?'contact':'')}</title></rect>`}
+  for(let i=0;i<L;i+=3)h+=`<text x="${ox-4}" y="${oy+(i+0.7)*cs}" text-anchor="end">${i+1}</text><text x="${ox+(i+0.5)*cs}" y="${oy+L*cs+16}" text-anchor="middle">${i+1}</text>`;
+  if(opt.key)h+=opt.key(ox,oy+L*cs,W);s.innerHTML=h}
+const paeCol=v=>{const t=Math.min(1,v/3);return`rgb(${Math.round(10+t*220)},${Math.round(70+t*165)},${Math.round(160+t*80)})`};
+function contactsOf(c){return Array.from({length:L},(_,i)=>Array.from({length:L},(_,j)=>Math.abs(i-j)>1&&Math.abs(c[i][0]-c[j][0])+Math.abs(c[i][1]-c[j][1])===1?1:0))}
+function drawPlots(){if(!res)return;const o=res.out;
+  {const s=$('plp'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:34,r:8,t:10,b:26},bw=(W-m.l-m.r)/L,sy=v=>H-m.b-v*(H-m.t-m.b);let h='';
+    [0,0.5,0.7,0.9,1].forEach(v=>h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--rule)"/><text x="${m.l-5}" y="${sy(v)+4}" text-anchor="end">${Math.round(v*100)}</text>`);
+    const tl=showT?lddt(align(o.x,truthOf(res.q).coords),truthOf(res.q).coords):null;
+    o.plddt.forEach((v,i)=>{h+=`<rect x="${m.l+i*bw+2}" y="${sy(v)}" width="${bw-4}" height="${H-m.b-sy(v)}" fill="var(${plc(v)})"/><text x="${m.l+(i+0.5)*bw}" y="${H-8}" text-anchor="middle" class="mono" style="fill:var(${res.q[i]==='A'?'--A':'--B'})">${res.q[i]}</text>`;
+      if(tl)h+=`<line x1="${m.l+i*bw+1}" x2="${m.l+(i+1)*bw-1}" y1="${sy(tl[i])}" y2="${sy(tl[i])}" stroke="var(--ink)" stroke-width="3"/>`});
+    if(tl)h+=`<text x="${W-m.r}" y="${m.t+10}" text-anchor="end">black ticks: true lDDT</text>`;s.innerHTML=h}}
+  heat($('pae'),o.pae,null,{full:true,col:paeCol,key:(x,y,W)=>`<text x="${x}" y="${y+16+0}" style="display:none"></text>`});
+  const lo=showT?contactsOf(truthOf(res.q).coords):contactsOf(CONF.raw[res.snap.c]);heat($('con'),o.pcontact,lo,{})}
+function drawNums(){if(!res)return;const o=res.out,mp=o.plddt.reduce((a,b)=>a+b,0)/L,mpae=o.pae.flat().reduce((a,b)=>a+b,0)/(L*L);
+  const conf=mp>0.85&&o.ptm>0.7?'confident':mp>0.65?'moderately confident':'not confident';
+  $('nums').innerHTML=[['Network',$('model').value==='msa'?'MSA':'single sequence'],['MSA rows used',res.rows],['Mean pLDDT',Math.round(100*mp)],['pTM-like score',o.ptm.toFixed(2)],['Mean PAE (lattice units)',mpae.toFixed(2)],
+    ['Distance to closest lattice fold',res.snap.rmsd.toFixed(2)],['The network is',conf]].map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('')}
+function drawTruth(){if(!res||!showT){$('tgrid').hidden=true;return}$('tgrid').hidden=false;const tr=truthOf(res.q),d=tr.d,ex=res.snap.c===d.f,rm=rmsdTo(res.out.x,tr.coords),tl=lddt(align(res.out.x,tr.coords),tr.coords),mtl=tl.reduce((a,b)=>a+b,0)/L,mp=res.out.plddt.reduce((a,b)=>a+b,0)/L;
+  const foldable=d.g>=0.3,sp=['not in the dataset (no unique fold)','a training protein','a validation protein','a test protein (fold never seen in training)'][d.sp];
+  $('verdict').innerHTML=`${foldable?'A protein':'Not a protein'}: ${ex?'<span style="color:var(--ok)">the prediction has the right fold</span>':'<span style="color:var(--bad)">the prediction has the wrong fold</span>'}`;
+  $('tnums').innerHTML=[['Energy gap of the ground state',d.g.toFixed(2)+(foldable?'':' (below 0.3)')],['Sequence is',sp],['Right fold after snapping',ex?'yes':'no'],['RMSD to the truth',rm.toFixed(2)],['True lDDT / predicted pLDDT',`${Math.round(100*mtl)} / ${Math.round(100*mp)}`],['Compatible sequences in the database',d.n]].map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('');
+  $('tnote').textContent=foldable?(ex?(mp>0.8?'Right and confident: the useful case.':'Right, but the network was not sure.'):(mp>0.8?'Wrong but confident: the dangerous case. Check the PAE for which parts it misjudged.':'Wrong, and the confidence said so: low pLDDT is doing its job.')):
+    `This sequence has nearly degenerate ground states, so it has no single structure to predict. ${mp<0.7?'The low confidence is the right answer.':'The network is still confident here, a sign of overconfidence outside its training distribution.'}`}
+function drawAll(){drawFig();drawPlots();drawNums();drawTruth()}
+
+// ---------- controls ----------
+function setSeq(s){$('seq').value=s;$('seqnote').textContent='';fillMSA();predict()}
+const randOf=pred=>{for(let k=0;k<5000;k++){const m=(Math.random()*4096)|0;if(pred(DB.seqs[m]))return fromIdx(m)}return fromIdx(0)};
+$('rTest').addEventListener('click',()=>setSeq(randOf(d=>d.sp===3)));
+$('rAny').addEventListener('click',()=>setSeq(fromIdx((Math.random()*4096)|0)));
+$('rDis').addEventListener('click',()=>setSeq(randOf(d=>d.g<0.1)));
+$('mut').addEventListener('click',()=>{const s=Array.from($('seq').value.toUpperCase());if(!valid(s.join('')))return;const i=(Math.random()*L)|0;s[i]=s[i]==='A'?'B':'A';setSeq(s.join(''));$('seqnote').textContent=`Residue ${i+1} mutated to ${s[i]}.`});
+$('seq').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^AB]/g,'');if(v!==e.target.value)e.target.value=v;if(valid(v)){$('seqnote').textContent='';fillMSA();predict()}else $('seqnote').textContent=`${v.length} of 12 letters.`});
+['model','msrc'].forEach(id=>$(id).addEventListener('change',()=>{fillMSA();predict()}));
+$('dep').addEventListener('input',()=>{fillMSA();predict()});
+$('msa').addEventListener('change',()=>{if($('msrc').value==='edit'){fillMSA();predict()}});
+$('nrec').addEventListener('input',()=>{$('nrecV').textContent=$('nrec').value;predict()});
+$('go').addEventListener('click',predict);
+['rc','ly'].forEach(id=>$(id).addEventListener('input',drawFig));$('showSnap').addEventListener('change',drawFig);
+$('showTruth').addEventListener('change',e=>{showT=e.target.checked;$('reveal').textContent=showT?'Hide the true fold':'Reveal the true fold';drawAll()});
+$('reveal').addEventListener('click',()=>{showT=!showT;$('showTruth').checked=showT;$('reveal').textContent=showT?'Hide the true fold':'Reveal the true fold';drawAll()});
+$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play';return}if(!res)return;const nr=+$('rc').max;let k=0;$('play').textContent='Stop';
+  timer=setInterval(()=>{$('rc').value=Math.floor(k/4);$('ly').value=k%4+1;drawFig();k++;if(k>=(nr+1)*4){clearInterval(timer);timer=null;$('play').textContent='Play'}},380)});
+const ro=new ResizeObserver(()=>drawAll());['fig','plp','pae','con'].forEach(id=>ro.observe($(id)));
+
+// ---------- load ----------
+(async()=>{try{
+  const get=async(u,bin)=>{const r=await fetch(bin?u.replace('.bin','.weights.json'):u);if(!r.ok)throw new Error(u+' '+r.status);const j=await r.json();if(!bin)return j;const s=atob(j.b64),a=new Uint8Array(s.length);for(let k=0;k<s.length;k++)a[k]=s.charCodeAt(k);return new Float32Array(a.buffer)};
+  $('status').textContent='Loading weights and the sequence database…';
+  const [wm,mm,ws,ms,db,sm]=await Promise.all([get('msa_pae.bin',1),get('msa_pae.json'),get('single_pae.bin',1),get('single_pae.json'),get('db.json'),get('summary.json')]);
+  NET.msa=makeNet(wm,mm);NET.single=makeNet(ws,ms);DB=db;SUM=sm;
+  const raw=enumerate(L);CONF={raw,c:raw.map(centred)};CONF.n=CONF.c.map(c=>c.reduce((s,p)=>s+p[0]**2+p[1]**2,0));
+  const a=SUM.msa_pae,b=SUM.single_pae;$('calib').textContent=`On the test folds, predicted and true per-residue lDDT correlate at r = ${a.plddt_corr.toFixed(2)} for the MSA network, and predicted and true aligned errors at r = ${a.pae_corr.toFixed(2)}. Its test accuracy with 16 rows: ${Math.round(100*a.exact)}% of folds exactly right, against ${Math.round(100*b.exact)}% for the single-sequence network. The network was trained with a random MSA depth (1 to 16 rows) so that its confidence heads also learn what a starved prediction looks like; the table shows how confidence follows accuracy as rows are removed.`;
+  if(SUM.calibration)$('caltab').innerHTML='<thead><tr><th>MSA rows (test folds)</th><th>right fold</th><th>mean pLDDT</th><th>true lDDT</th></tr></thead><tbody>'+SUM.calibration.map(c=>`<tr><td>${c.depth}</td><td>${Math.round(100*c.exact)}%</td><td>${Math.round(100*c.plddt)}</td><td>${Math.round(100*c.lddt)}</td></tr>`).join('')+'</tbody>';
+  setSeq(randOf(d=>d.sp===3&&d.g>0.8));
+}catch(err){$('status').textContent='Could not load the network: '+err.message}})();
+}
+</script>
+</body>
+</html>
