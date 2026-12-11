@@ -73,6 +73,7 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
 .truth{margin-top:clamp(18px,2.5vw,28px);border:1px solid var(--rule);border-radius:6px;padding:16px}
 .truth h2{font-size:20px;margin-bottom:6px}
 .tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start}
+.tplot h3{font-size:16px;margin:4px 0 2px}.tplot p{margin:0 0 6px;color:var(--mute);font-size:13px}.tplot .fig{min-height:240px;border:1px solid var(--rule);border-radius:6px}
 @media(max-width:620px){.tgrid{grid-template-columns:minmax(0,1fr)}}
 .memb{margin:8px 0 0;font-size:14px;line-height:1.4}.memb b{display:inline-block;padding:2px 8px;border-radius:4px;color:#fff;font-weight:600;margin-right:6px}
 .verdict{font:600 17px "Space Grotesk",Inter,sans-serif;margin:8px 0}
@@ -110,13 +111,13 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
   <div class="plots">
     <div class="diag">
       <div><h2>pLDDT per residue</h2><p>How well the network expects each residue's local environment to match the truth (0–100).</p><div class="fig"><svg id="plp"></svg></div></div>
-      <div><h2>Predicted aligned error</h2><p>Row i, column j: expected error of residue j's position, in lattice units, when the prediction and the truth are superposed on residue i.</p><div class="fig"><svg id="pae"></svg></div></div>
+      <div><h2>Predicted aligned error</h2><p>Row i, column j: expected error of residue j's position, in lattice units, when the prediction and the truth are superposed on residue i. Dark green: 0.1 lattice units or less; white: 1 or more.</p><div class="fig"><svg id="pae"></svg></div></div>
       <div><h2>Contacts</h2><p>Distogram P(contact) above the diagonal; below it, contacts of the snapped prediction (or of the hidden truth, once revealed).</p><div class="fig"><svg id="con"></svg></div></div>
     </div>
     <div class="truth">
       <h2>What the hidden physics says</h2>
       <div class="btns" style="margin:0 0 8px"><button id="reveal">Reveal the true fold</button></div>
-      <div class="tgrid" id="tgrid" hidden><div><p class="verdict" id="verdict"></p><div class="nums" id="tnums"></div></div><p class="note" id="tnote"></p></div>
+      <div class="tgrid" id="tgrid" hidden><div><p class="verdict" id="verdict"></p><div class="nums" id="tnums"></div></div><p class="note" id="tnote"></p><div class="tplot"><h3>Energy landscape</h3><p>Energies of all 30,073 conformations of this sequence under the hidden force field: the native fold is the lowest, and the gap to the next decides whether it is a reproducible fold. A red line marks the predicted fold when it is not the native one.</p><div class="fig"><svg id="dos"></svg></div></div><div class="tplot"><h3>Melting curve</h3><p>Boltzmann probability of the native fold against temperature; the melting temperature T<sub>m</sub> is where it falls to one half. Dashed red: the probability of the predicted fold, when it is wrong.</p><div class="fig"><svg id="melt"></svg></div><p class="note" id="meltnote"></p></div></div>
     </div>
   </div>
 </section>
@@ -333,6 +334,50 @@ function predict(){const q=$('seq').value.toUpperCase();if(!valid(q)){$('seqnote
    $('memb').innerHTML=`<b style="background:var(${lab[1]})">${lab[0]}</b>${lab[2]}.${rows.length>1?` ${trRows} of the ${rows.length-1} other MSA rows have a known structure used in training.`:''}`}$('rc').max=$('nrec').value;$('rc').value=$('nrec').value;$('ly').value=4;
   $('status').textContent=`Predicted in ${Math.round(res.ms)} ms with ${rows.length} MSA row${rows.length>1?'s':''} and ${$('nrec').value} recycle${$('nrec').value==='1'?'':'s'}.`;drawAll()}
 const plc=v=>v>0.9?'--vh':v>0.7?'--h':v>0.5?'--lo':'--vlo';
+// ---------- the hidden force field (same seed and code as step 1 and pipeline/core.js) ----------
+const FFP={seed:1,sc:1.5,sb:0.4,su:0.4};let FF=null,CGEO=null;const ECACHE=new Map();
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(u===0)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+function makeFF(){const r=mulberry(FFP.seed*9973+17),v=Array.from({length:27},()=>[gauss(r),gauss(r)]);
+  const eps=new Float64Array(27*27);for(let a=0;a<27;a++)for(let b=a;b<27;b++){const e=-FFP.sc*(v[a][0]*v[b][0]+0.5*v[a][1]*v[b][1])+0.3*FFP.sc*gauss(r);eps[a*27+b]=e;eps[b*27+a]=e}
+  const tau=new Float64Array(243*3);for(let c=0;c<243;c++)for(let t=0;t<3;t++)tau[c*3+t]=FFP.sb*gauss(r);
+  const kap=new Float64Array(27*4);for(let c=0;c<27;c++){const b=gauss(r);for(let n=0;n<4;n++)kap[c*4+n]=FFP.su*(b*n+0.5*gauss(r)*(n>=2?1:0))}
+  FF={eps,tau,kap}}
+function confGeometry(){const dir=(a,b)=>b[0]>a[0]?0:b[1]>a[1]?1:b[0]<a[0]?2:3,nc=CONF.raw.length,T=new Uint8Array(nc*(L-2)),cOff=[0],cI=[],cJ=[];
+  CONF.raw.forEach((p,c)=>{for(let i=1;i<L-1;i++){const d=(dir(p[i],p[i+1])-dir(p[i-1],p[i])+4)%4;T[c*(L-2)+i-1]=d===0?0:d===1?1:2}
+    for(let i=0;i<L;i++)for(let j=i+2;j<L;j++)if(Math.abs(p[i][0]-p[j][0])+Math.abs(p[i][1]-p[j][1])===1){cI.push(i);cJ.push(j)}cOff.push(cI.length)});
+  CGEO={nc,T,cOff:Int32Array.from(cOff),cI:Uint8Array.from(cI),cJ:Uint8Array.from(cJ)}}
+function energiesOf(q){if(ECACHE.has(q))return ECACHE.get(q);if(!FF)makeFF();if(!CGEO)confGeometry();
+  const s=Array.from(q).map(ch=>ch==='A'?0:1),g=i=>i<0||i>=L?2:s[i],c3=[],c5=[];for(let i=0;i<L;i++){c3.push(g(i-1)*9+g(i)*3+g(i+1));c5.push(g(i-2)*81+g(i-1)*27+g(i)*9+g(i+1)*3+g(i+2))}
+  const E=CGEO,out=new Float64Array(E.nc),nc=new Uint8Array(L);
+  for(let c=0;c<E.nc;c++){let e=0;for(let i=1;i<L-1;i++)e+=FF.tau[c5[i]*3+E.T[c*(L-2)+i-1]];nc.fill(0);
+    for(let k=E.cOff[c];k<E.cOff[c+1];k++){const i=E.cI[k],j=E.cJ[k];e+=FF.eps[c3[i]*27+c3[j]];nc[i]++;nc[j]++}
+    for(let i=0;i<L;i++)e+=FF.kap[c3[i]*4+nc[i]];out[c]=e}
+  let b=0,b2=Infinity;for(let c=1;c<E.nc;c++){if(out[c]<out[b]){b2=out[b];b=c}else if(out[c]<b2)b2=out[c]}
+  const r={en:out,c:b,e:out[b],gap:b2-out[b]};ECACHE.set(q,r);return r}
+const pnatAt=(f,T)=>{let z=0;for(let c=0;c<f.en.length;c++)z+=Math.exp(-(f.en[c]-f.e)/T);return 1/z};
+function pfoldAt(f,c,T){let z=0;for(let k=0;k<f.en.length;k++)z+=Math.exp(-(f.en[k]-f.e)/T);return Math.exp(-(f.en[c]-f.e)/T)/z}
+function axes2(W,H,m,xs,ys,xl,yl){let h='';xs.forEach(([v,x])=>h+=`<text x="${x}" y="${H-m.b+16}" text-anchor="middle">${v}</text>`);ys.forEach(([v,y])=>h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v}</text>`);
+  h+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;if(yl)h+=`<text x="${m.l}" y="${m.t-6}">${yl}</text>`;return h}
+function drawLandscape(){if(!res||!showT)return;const f=energiesOf(res.q),pc=res.snap.c;
+  {const s=$('dos'),W=s.clientWidth,H=s.clientHeight;if(W){const en=f.en,lo=f.e;let hi=-Infinity;for(const v of en)hi=Math.max(hi,v);
+    const nb=60,bw=(hi-lo)/nb||1,cnt=new Array(nb).fill(0);for(const v of en)cnt[Math.min(nb-1,Math.floor((v-lo)/bw))]++;
+    const m={l:52,r:12,t:22,b:40},mx=Math.log10(Math.max(...cnt)+1),sx=v=>m.l+(v-lo)/(hi-lo||1)*(W-m.l-m.r),sy=c=>H-m.b-Math.log10(c+1)/mx*(H-m.t-m.b);
+    let h=axes2(W,H,m,[lo,(lo+hi)/2,hi].map(v=>[v.toFixed(1),sx(v)]),[0,1,2,3,4].filter(k=>k<=mx).map(k=>[10**k,sy(10**k-1)]),'energy of each conformation','conformations (log scale)');
+    h+=cnt.map((c,k)=>c?`<rect x="${sx(lo+k*bw)}" y="${sy(c)}" width="${Math.max(1,(W-m.l-m.r)/nb-1)}" height="${H-m.b-sy(c)}" fill="var(--truth)" fill-opacity=".55"/>`:'').join('');
+    h+=`<line x1="${sx(lo)}" x2="${sx(lo)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--cob)" stroke-width="2.5"/><text x="${sx(lo)+6}" y="${m.t+12}" style="fill:var(--cob)">native</text>`;
+    h+=`<line x1="${sx(lo+f.gap)}" x2="${sx(lo+f.gap)}" y1="${m.t+18}" y2="${H-m.b}" stroke="var(--B)" stroke-width="2" stroke-dasharray="4 3"/><text x="${sx(lo+f.gap)+6}" y="${m.t+30}" style="fill:var(--B)">second</text>`;
+    if(pc!==f.c)h+=`<line x1="${sx(f.en[pc])}" x2="${sx(f.en[pc])}" y1="${m.t+36}" y2="${H-m.b}" stroke="var(--bad)" stroke-width="2"/><text x="${sx(f.en[pc])+6}" y="${m.t+48}" style="fill:var(--bad)">prediction</text>`;
+    s.innerHTML=h}}
+  {const s=$('melt'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:44,r:12,t:22,b:40},Ts=[];for(let T=0.05;T<=2.0001;T+=0.05)Ts.push(T);
+    const ps=Ts.map(T=>pnatAt(f,T)),sx=T=>m.l+(T-0.05)/1.95*(W-m.l-m.r),sy=p=>H-m.b-p*(H-m.t-m.b);
+    let h=axes2(W,H,m,[0.5,1,1.5,2].map(T=>[T,sx(T)]),[0,0.5,1].map(p=>[p,sy(p)]),'temperature T','probability of the native fold');
+    h+=`<polyline points="${Ts.map((T,i)=>sx(T)+','+sy(ps[i])).join(' ')}" fill="none" stroke="var(--cob)" stroke-width="2.5"/>`;
+    if(pc!==f.c){const pp=Ts.map(T=>pfoldAt(f,pc,T));h+=`<polyline points="${Ts.map((T,i)=>sx(T)+','+sy(pp[i])).join(' ')}" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 3"/><text x="${W-m.r}" y="${sy(pp[pp.length-1])-6}" text-anchor="end" style="fill:var(--bad)">predicted fold</text>`}
+    let Tf=null;for(let i=1;i<Ts.length;i++)if(ps[i-1]>=0.5&&ps[i]<0.5){Tf=Ts[i-1]+(ps[i-1]-0.5)/(ps[i-1]-ps[i])*0.05;break}
+    if(Tf)h+=`<line x1="${sx(Tf)}" x2="${sx(Tf)}" y1="${sy(0.5)}" y2="${H-m.b}" stroke="var(--bad)" stroke-dasharray="4 3"/><text x="${sx(Tf)+6}" y="${sy(0.5)-6}" style="fill:var(--bad)">T<tspan baseline-shift="sub" font-size="80%">m</tspan> ≈ ${Tf.toFixed(2)}</text>`;
+    else if(ps[0]<0.5)h+=`<text x="${W-m.r}" y="${m.t+12}" text-anchor="end" style="fill:var(--bad)">below one half at every temperature shown</text>`;
+    s.innerHTML=h;$('meltnote').textContent=Tf?`The native fold holds half the population up to T ≈ ${Tf.toFixed(2)} (energy units); the gap to the next conformation is ${f.gap.toFixed(2)}.`:`The native fold never holds half the population here: its gap to the next conformation is only ${f.gap.toFixed(2)}.`}}}
 function truthOf(q){const d=DB.seqs[toIdx(q)];return{d,coords:CONF.raw[d.f]}}
 
 function drawFig(){const s=$('fig'),W=s.clientWidth,H=s.clientHeight;if(!W||!res)return;const o=res.out,r=+$('rc').value,l=+$('ly').value,x=o.recs[r].traj[l-1],tr=truthOf(res.q);
@@ -355,7 +400,7 @@ function heat(s,M,lo,opt){const W=s.clientWidth,H=s.clientHeight;if(!W)return;co
     h+=`<rect x="${ox+j*cs}" y="${oy+i*cs}" width="${cs-0.5}" height="${cs-0.5}" fill="${f}" fill-opacity="${(+op).toFixed(2)}"><title>${i+1}, ${j+1}: ${opt.full?M[i][j].toFixed(2):(i<j?M[i][j].toFixed(2):lo&&lo[i][j]?'contact':'')}</title></rect>`}
   for(let i=0;i<L;i+=3)h+=`<text x="${ox-4}" y="${oy+(i+0.7)*cs}" text-anchor="end">${i+1}</text><text x="${ox+(i+0.5)*cs}" y="${oy+L*cs+16}" text-anchor="middle">${i+1}</text>`;
   if(opt.key)h+=opt.key(ox,oy+L*cs,W);s.innerHTML=h}
-const paeCol=v=>{const t=Math.min(1,v/3);return`rgb(${Math.round(10+t*220)},${Math.round(70+t*165)},${Math.round(160+t*80)})`};
+const paeCol=v=>{const t=Math.pow(Math.min(1,Math.max(0,(v-0.1)/0.9)),0.8);return`rgb(${Math.round(t*255)},${Math.round(55+t*200)},${Math.round(18+t*237)})`};
 function contactsOf(c){return Array.from({length:L},(_,i)=>Array.from({length:L},(_,j)=>Math.abs(i-j)>1&&Math.abs(c[i][0]-c[j][0])+Math.abs(c[i][1]-c[j][1])===1?1:0))}
 function drawPlots(){if(!res)return;const o=res.out;
   {const s=$('plp'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:34,r:8,t:10,b:26},bw=(W-m.l-m.r)/L,sy=v=>H-m.b-v*(H-m.t-m.b);let h='';
@@ -364,7 +409,7 @@ function drawPlots(){if(!res)return;const o=res.out;
     o.plddt.forEach((v,i)=>{h+=`<rect x="${m.l+i*bw+2}" y="${sy(v)}" width="${bw-4}" height="${H-m.b-sy(v)}" fill="var(${plc(v)})"/><text x="${m.l+(i+0.5)*bw}" y="${H-8}" text-anchor="middle" class="mono" style="fill:var(${res.q[i]==='A'?'--A':'--B'})">${res.q[i]}</text>`;
       if(tl)h+=`<line x1="${m.l+i*bw+1}" x2="${m.l+(i+1)*bw-1}" y1="${sy(tl[i])}" y2="${sy(tl[i])}" stroke="var(--ink)" stroke-width="3"/>`});
     if(tl)h+=`<text x="${W-m.r}" y="${m.t+10}" text-anchor="end">black ticks: true lDDT</text>`;s.innerHTML=h}}
-  heat($('pae'),o.pae,null,{full:true,col:paeCol,key:(x,y,W)=>`<text x="${x}" y="${y+16+0}" style="display:none"></text>`});
+  heat($('pae'),o.pae,null,{full:true,col:paeCol});
   const lo=showT?contactsOf(truthOf(res.q).coords):contactsOf(CONF.raw[res.snap.c]);heat($('con'),o.pcontact,lo,{})}
 function drawNums(){if(!res)return;const o=res.out,mp=o.plddt.reduce((a,b)=>a+b,0)/L,mpae=o.pae.flat().reduce((a,b)=>a+b,0)/(L*L);
   const conf=mp>0.85&&o.ptm>0.7?'confident':mp>0.65?'moderately confident':'not confident';
@@ -376,7 +421,7 @@ function drawTruth(){if(!res||!showT){$('tgrid').hidden=true;return}$('tgrid').h
   $('tnums').innerHTML=[['Energy gap of the ground state',d.g.toFixed(2)+(foldable?'':' (below 0.3)')],['Sequence is',sp],['Right fold after snapping',ex?'yes':'no'],['RMSD to the truth',rm.toFixed(2)],['True lDDT / predicted pLDDT',`${Math.round(100*mtl)} / ${Math.round(100*mp)}`],['Compatible sequences in the database',d.n]].map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('');
   $('tnote').textContent=foldable?(ex?(mp>0.8?'Right and confident: the useful case.':'Right, but the network was not sure.'):(mp>0.8?'Wrong but confident: the dangerous case. Check the PAE for which parts it misjudged.':'Wrong, and the confidence said so: low pLDDT is doing its job.')):
     `This sequence has nearly degenerate ground states, so it has no single structure to predict. ${mp<0.7?'The low confidence is the right answer.':'The network is still confident here, a sign of overconfidence outside its training distribution.'}`}
-function drawAll(){drawFig();drawPlots();drawNums();drawTruth()}
+function drawAll(){drawFig();drawPlots();drawNums();drawTruth();drawLandscape()}
 
 // ---------- controls ----------
 function setSeq(s){$('seq').value=s;$('seqnote').textContent='';fillMSA();predict()}
@@ -396,7 +441,7 @@ $('showTruth').addEventListener('change',e=>{showT=e.target.checked;$('reveal').
 $('reveal').addEventListener('click',()=>{showT=!showT;$('showTruth').checked=showT;$('reveal').textContent=showT?'Hide the true fold':'Reveal the true fold';drawAll()});
 $('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play';return}if(!res)return;const nr=+$('rc').max;let k=0;$('play').textContent='Stop';
   timer=setInterval(()=>{$('rc').value=Math.floor(k/4);$('ly').value=k%4+1;drawFig();k++;if(k>=(nr+1)*4){clearInterval(timer);timer=null;$('play').textContent='Play'}},380)});
-const ro=new ResizeObserver(()=>drawAll());['fig','plp','pae','con'].forEach(id=>ro.observe($(id)));
+const ro=new ResizeObserver(()=>drawAll());['fig','plp','pae','con','dos','melt'].forEach(id=>ro.observe($(id)));
 
 // ---------- load ----------
 (async()=>{try{
