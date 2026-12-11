@@ -115,10 +115,10 @@ button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border
           <div><div class="fig"><svg id="cmap"></svg></div><p class="note">Distogram: P(contact) above the diagonal, native contacts below</p></div>
           <div><div class="fig"><svg id="covm"></svg></div><p class="note">MSA covariance (APC corrected) above, native contacts below</p></div>
           <div><div class="fig"><svg id="attn"></svg></div><p class="note">Attention: MSA row attention (last block) above, IPA below</p></div>
-          <div><div class="fig"><svg id="paem"></svg></div><p class="note">Aligned error of j seen from residue i: predicted (PAE) above, true below; darker = smaller, scale 0–2 lattice units</p></div>
+          <div><div class="fig"><svg id="paem"></svg></div><p class="note">PAE matrix: predicted aligned error of residue j in the frame of residue i above the diagonal, true aligned error below; darker = smaller error (0–2 lattice units)</p></div>
           <div class="pae-note"><p class="note" id="paenote"></p></div>
         </div>
-        <div class="fig" style="min-height:96px;margin-top:8px"><svg id="srep"></svg></div><p class="note">Single representations along the chain: MSA row 1 (m₁), and s after the structure module</p>
+        <div class="fig" style="min-height:172px;margin-top:8px"><svg id="srep"></svg></div><p class="note">Single representations along the chain: MSA row 1 (m₁) and s after the structure module, then the confidence read from s: predicted pLDDT and the true lDDT of the prediction (×100, same colours as the beads)</p>
       </div>
     </div>
   </div>
@@ -240,9 +240,11 @@ function drawReps(){const e=V.examples[cur],r=+$('rc').value,R=e.recs[r],nc=natC
   heat($('zmap'),null,null,{rgb:R.zrgb});heat($('cmap'),e.pcontact,nc);heat($('covm'),e.cov,nc,{upc:'--B'});
   const sym=a=>a.map((row,i)=>row.map((v,j)=>v));const mx=a=>Math.max(...a.flat()),nrm=a=>{const m=mx(a)||1;return a.map(r=>r.map(v=>v/m))};heat($('attn'),nrm(R.row),nrm(R.ipa),{upc:'--cob',loc:'--ok'});
   if(e.pae){const inv=a=>a.map(r=>r.map(v=>1-Math.min(v,2)/2));heat($('paem'),inv(e.pae),inv(e.ae),{upc:'--ok',loc:'--ok',diag:1});const mp=e.pae.flat().reduce((a,b)=>a+b,0)/(L*L),ma=e.ae.flat().reduce((a,b)=>a+b,0)/(L*L);$('paenote').innerHTML=`Mean PAE <b>${f2(mp)}</b> against a true aligned error of <b>${f2(ma)}</b> lattice units for this protein. The PAE head is trained on the final structure of each prediction, like pLDDT, and reads the pair representation without changing it.`}
-  const s=$('srep'),W=s.clientWidth,H=s.clientHeight;if(W){const cw=(W-90)/L;let h='';[['m₁',R.m0rgb],['s',R.srgb]].forEach(([lab,c],k)=>{h+=`<text x="4" y="${18+k*34+14}">${lab}</text>`;
-    c.forEach((v,i)=>h+=`<rect x="${40+i*cw}" y="${12+k*34}" width="${cw-2}" height="26" rx="3" fill="rgb(${Math.round(255*v[0])},${Math.round(255*v[1])},${Math.round(255*v[2])})"/>`)});
-    h+=Array.from(e.seq).map((ch,i)=>`<text x="${40+(i+0.5)*cw}" y="${H-4}" text-anchor="middle" class="mono" style="fill:var(${ch==='A'?'--A':'--B'})">${ch}</text>`).join('');s.innerHTML=h}
+  const s=$('srep'),W=s.clientWidth,H=s.clientHeight;if(W){const cw=(W-100)/L;let h='';[['m₁',R.m0rgb],['s',R.srgb]].forEach(([lab,c],k)=>{h+=`<text x="4" y="${18+k*34+14}">${lab}</text>`;
+    c.forEach((v,i)=>h+=`<rect x="${50+i*cw}" y="${12+k*34}" width="${cw-2}" height="26" rx="3" fill="rgb(${Math.round(255*v[0])},${Math.round(255*v[1])},${Math.round(255*v[2])})"/>`)});
+    [['pLDDT',e.plddt],['lDDT',e.lddt]].forEach(([lab,c],k0)=>{const k=k0+2;h+=`<text x="4" y="${18+k*34+14}">${lab}</text>`;
+    c.forEach((v,i)=>h+=`<rect x="${50+i*cw}" y="${12+k*34}" width="${cw-2}" height="26" rx="3" fill="var(${plc(v)})"/><text x="${50+(i+0.5)*cw-1}" y="${12+k*34+17}" text-anchor="middle" style="fill:#fff;stroke:none;font-size:11px;font-weight:600">${Math.round(100*v)}</text>`)});
+    h+=Array.from(e.seq).map((ch,i)=>`<text x="${50+(i+0.5)*cw}" y="${H-4}" text-anchor="middle" class="mono" style="fill:var(${ch==='A'?'--A':'--B'})">${ch}</text>`).join('');s.innerHTML=h}
   $('msa').innerHTML=e.msa.map((q,k)=>`<div class="${k?'':'q'}">${String(k+1).padStart(2)} ${Array.from(q).map(c=>`<span class="${c==='A'?'a':'b'}">${c}</span>`).join('')}</div>`).join('')+(e.depth>16?`<div class="note">… ${e.depth-16} more</div>`:'')}
 function drawEx(){drawStruct();drawReps();$('rcV').textContent=$('rc').value;$('lyV').textContent=$('ly').value}
 $('pick').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;cur=+b.dataset.i;pick();drawEx()});
