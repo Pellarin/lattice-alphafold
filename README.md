@@ -6,7 +6,7 @@ and that network running in your browser. Everything runs client-side; no server
 | Step | Page | What it shows |
 |---|---|---|
 | 1 | [Lattice Protein Universe](https://pellarin.github.io/lattice-alphafold/universe.html) | The hidden force field and the training set |
-| 2 | [Inside a Lattice AlphaFold](https://pellarin.github.io/lattice-alphafold/inside.html) | The trained model and its internals for test proteins (first model, without PAE) |
+| 2 | [Inside a Lattice AlphaFold](https://pellarin.github.io/lattice-alphafold/inside.html) | The trained model and its internals for test proteins, with pLDDT and PAE |
 | 3 | [Fold your own sequence](https://pellarin.github.io/lattice-alphafold/) | Inference: type any 12-letter sequence of A and B, build an MSA from the sequence database, and get a predicted fold with its pLDDT and PAE. Then reveal the hidden ground truth and check whether the prediction was right |
 
 ![Workflow of the lattice AlphaFold](docs/workflow.svg)
@@ -66,7 +66,7 @@ In the browser, the forward pass is a plain JavaScript port of the PyTorch model
 docs/                     the web pages (served by GitHub Pages)
   universe.html           step 1: hidden force field, exact folding and training set (self-contained)
   inside.html             step 2: the trained model and its internals
-  viewer.json             step 2 data: test-set results and network internals of the first models
+  viewer.json             step 2 data: test-set results and network internals
   index.html              step 3: the playground, with its inference engine
   workflow.svg            the diagram above
   msa_pae.weights.json    MSA network weights (float32, base64)
@@ -80,7 +80,8 @@ pipeline/                 everything needed to rebuild docs/ from scratch
   gen_db.js               sequence database used by the page
   af_model.py             model, losses, training and evaluation
   train.py                trains the two networks
-  export_web.py           exports weights, metrics and reference outputs
+  export_web.py           exports weights, metrics and reference outputs (step 3)
+  export_viewer.py        exports test-set results and network internals (step 2)
   publish.py              writes the exported files into docs/
   engine.js, check.js     JavaScript forward pass and its check against PyTorch
 ```
@@ -110,13 +111,12 @@ node gen.js work 12 2        # dataset: native folds and MSAs (writes confs_N12.
 node gen_db.js work          # sequence database for the page (db_N12.json)
 python train.py              # trains msa_pae_aug (3,000 steps) and single_pae (2,500 steps) on CPU
 python export_web.py         # weights, test metrics, calibration, reference outputs -> work/web
+python export_viewer.py      # step 2 data -> work/viewer.json (copy it to ../docs)
 node check.js work/web       # JavaScript forward pass against PyTorch
 python publish.py            # copy into ../docs
 ```
 
-This rebuilds the data of steps 1 and 3; step 1 generates its own universe in the browser from the same seed.
-`docs/viewer.json` (step 2) comes from the first pair of networks (MSA and single-sequence), trained with an earlier
-version of `af_model.py` that had no PAE head. It is kept as a fixed file, and the current code cannot load those two networks.
+Steps 2 and 3 use the same two networks. Step 1 needs no data file: it generates its universe in the browser from the same seed.
 
 The dataset and database are deterministic. The force field is generated from a fixed seed (`seed: 1`) in `core.js`, so the
 same hidden universe is rebuilt every time. Change the seed or the strengths of the energy terms in `gen.js` and `gen_db.js` to

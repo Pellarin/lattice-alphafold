@@ -85,6 +85,7 @@ button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border
 .reps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:520px){.reps{grid-template-columns:minmax(0,1fr)}}
 .reps .fig{min-height:190px}
+.pae-note{display:flex;align-items:center}
 .msa{font:13px/1.35 "JetBrains Mono",monospace;overflow-x:auto;white-space:pre}
 .msa .a{color:var(--A);font-weight:600}.msa .b{color:var(--B);font-weight:600}.msa .q{background:var(--zone)}
 .kv{display:grid;grid-template-columns:auto auto;font-size:14px}.kv div{padding:4px 0;border-bottom:1px solid var(--rule)}.kv div:nth-child(even){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -96,7 +97,7 @@ button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border
   <div class="exg">
     <div class="card">
       <h3 id="sTitle">Structure module</h3>
-      <p>Predicted residue positions (frame origins) after each layer of invariant point attention, superposed on the native fold (grey). Bead colour is the predicted confidence, pLDDT.</p>
+      <p>Predicted residue positions (frame origins) after each layer of invariant point attention, superposed on the native fold (grey). Bead colour is the predicted confidence, pLDDT; the predicted aligned error (PAE) is on the right.</p>
       <div class="ctrl">
         <label for="rc">Recycle <b id="rcV">3</b><input type="range" id="rc" min="0" max="3" step="1" value="3"></label>
         <label for="ly">Layer <b id="lyV">4</b><input type="range" id="ly" min="1" max="4" step="1" value="4"></label>
@@ -114,6 +115,8 @@ button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border
           <div><div class="fig"><svg id="cmap"></svg></div><p class="note">Distogram: P(contact) above the diagonal, native contacts below</p></div>
           <div><div class="fig"><svg id="covm"></svg></div><p class="note">MSA covariance (APC corrected) above, native contacts below</p></div>
           <div><div class="fig"><svg id="attn"></svg></div><p class="note">Attention: MSA row attention (last block) above, IPA below</p></div>
+          <div><div class="fig"><svg id="paem"></svg></div><p class="note">Aligned error of j seen from residue i: predicted (PAE) above, true below; darker = smaller, scale 0–2 lattice units</p></div>
+          <div class="pae-note"><p class="note" id="paenote"></p></div>
         </div>
         <div class="fig" style="min-height:96px;margin-top:8px"><svg id="srep"></svg></div><p class="note">Single representations along the chain: MSA row 1 (m₁), and s after the structure module</p>
       </div>
@@ -168,7 +171,7 @@ button.play{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border
       <h3>Training signal</h3>
       <p>The main loss is the frame-aligned point error: every residue's position is expressed in every residue's frame, for the prediction and the native, and the differences are averaged, clamped at 4 lattice units. It is invariant to global rotation but not to reflection, which matters here because the hidden physics is chiral.</p>
       <div class="eq">\[ \mathrm{FAPE} = \frac{1}{L^2}\sum_{i,j} \min\!\Big(d_{\text{clamp}},\; \big\lVert T_i^{-1} x_j - T_i^{\text{nat}\,-1} x_j^{\text{nat}} \big\rVert\Big) \]</div>
-      <p>A distogram head on the pair representation (cross-entropy over 18 distance bins) and a pLDDT head on the single representation (predicting each residue's own lDDT) are trained alongside, as in AlphaFold.</p>
+      <p>A distogram head on the pair representation (cross-entropy over 18 distance bins) and a pLDDT head on the single representation (predicting each residue's own lDDT) and a PAE head on the pair representation (predicting, in 16 bins of 0.25 lattice units, the error of residue j seen from residue i's frame) are trained alongside, as in AlphaFold. The two confidence heads read detached copies of the representations, so they learn to judge the structure without changing it. The MSA depth is drawn at random between 1 and 16 rows for each training batch, so that the confidence drops when the alignment is shallow.</p>
       <h3>What is left out</h3>
       <p>Templates, MSA clustering and masked-MSA loss, triangle attention (only the multiplicative updates are kept), side chains and violation losses. The model has about 218,000 parameters, against roughly 93 million in AlphaFold 2.</p>
     </div>
@@ -196,8 +199,8 @@ function drawResults(){const S=V.summary,A=S.msa,B=S.single,Hm=S.homology,n=S.n,
   const rows=[['Exact fold after snapping','exact',v=>pct(v)],['RMSD to native (lattice units)','rmsd',f2],['lDDT','lddt',f2],['Contact precision, top L/2 long-range','prec',f2]];
   const cell=(v,k,fm)=>v===undefined?'<td>–</td>':`<td>${k==='exact'||k==='lddt'||k==='prec'?`<span class="bar" style="width:${Math.round(60*v)}px"></span>`:''}<b>${fm(v)}</b></td>`;
   $('mtab').innerHTML=`<thead><tr><th>Test set</th><th>With MSA</th><th>Single sequence</th><th>Closest training sequence</th></tr></thead><tbody>`+rows.map(([lab,k,fm])=>`<tr><td>${lab}</td>${cell(A[k],k,fm)}${cell(B[k],k,fm)}${cell(Hm[k],k,fm)}</tr>`).join('')+`</tbody>`;
-  $('mnote').textContent=`Closest training sequence: copy the fold of the training protein with the fewest mismatches, a homology-modelling baseline; it can never be exactly right, because test folds do not occur in training. The hidden physics itself scores 100% by construction. Mean predicted pLDDT on the test set: ${f2(A.plddt)} against a true lDDT of ${f2(A.lddt)}.`;
-  const hs=V.hist;line($('hist'),[{name:'MSA',c:'--cob',pts:hs.msa.val.map(v=>[v.step,v.exact])},{name:'single',c:'--B',pts:hs.single.val.map(v=>[v.step,v.exact])}],'training step',[0,1250,2500]);
+  $('mnote').textContent=`Closest training sequence: copy the fold of the training protein with the fewest mismatches, a homology-modelling baseline; it can never be exactly right, because test folds do not occur in training. The hidden physics itself scores 100% by construction. Mean predicted pLDDT on the test set: ${f2(A.plddt)} against a true lDDT of ${f2(A.lddt)}.`+(A.pae!==undefined?` Mean PAE: ${f2(A.pae)} against a true aligned error of ${f2(A.ae)} lattice units (correlation over residue pairs ${f2(A.pae_corr)}).`:'');
+  const hs=V.hist;line($('hist'),[{name:'MSA',c:'--cob',pts:hs.msa.val.map(v=>[v.step,v.exact])},{name:'single',c:'--B',pts:hs.single.val.map(v=>[v.step,v.exact])}],'training step',[0,1500,3000]);
   line($('rec'),[{name:'MSA',c:'--cob',pts:Object.entries(S.recycles).map(([r,v])=>[+r,v.exact])}],'recycles',[0,1,2,3]);
   line($('dep'),[{name:'MSA',c:'--cob',pts:Object.entries(S.depth).map(([d,v])=>[Math.log2(+d),v.exact])}],'MSA rows (log scale)',[0,1,2,3,4,5]);
   $('dep').querySelectorAll('text').forEach(t=>{const v=t.textContent;if(/^[0-5]$/.test(v)&&+t.getAttribute('y')>100)t.textContent=String(2**+v)})}
@@ -229,13 +232,14 @@ function alignTo(x,ref){const c=a=>{const m=[0,0];a.forEach(p=>{m[0]+=p[0]/L;m[1
 function heat(s,up,lo,opt={}){const W=s.clientWidth,H=s.clientHeight;if(!W)return;const n=L,m=14,cs=Math.min((W-2*m)/n,(H-2*m)/n),ox=(W-cs*n)/2,oy=(H-cs*n)/2;let h='';
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){let fill,op=1;
     if(opt.rgb){const c=opt.rgb[i*n+j];fill=`rgb(${Math.round(255*c[0])},${Math.round(255*c[1])},${Math.round(255*c[2])})`}
-    else if(i<j){fill=`var(${opt.upc||'--cob'})`;op=Math.max(0,Math.min(1,up[i][j]))}else if(i>j){fill=`var(${opt.loc||'--ink'})`;op=lo?Math.max(0,Math.min(1,lo[i][j])):0}else{fill='var(--rule)'}
+    else if(i<j){fill=`var(${opt.upc||'--cob'})`;op=Math.max(0,Math.min(1,up[i][j]))}else if(i>j){fill=`var(${opt.loc||'--ink'})`;op=lo?Math.max(0,Math.min(1,lo[i][j])):0}else{fill=opt.diag?`var(${opt.upc})`:'var(--rule)'}
     h+=`<rect x="${ox+j*cs}" y="${oy+i*cs}" width="${cs-0.5}" height="${cs-0.5}" fill="${fill}" fill-opacity="${op.toFixed(2)}"/>`}
   h+=`<rect x="${ox}" y="${oy}" width="${cs*n}" height="${cs*n}" fill="none" stroke="var(--rule)"/>`;s.innerHTML=h}
 function natContacts(x){const c=[];for(let i=0;i<L;i++){c.push([]);for(let j=0;j<L;j++)c[i].push(Math.abs(i-j)>1&&Math.abs(x[i][0]-x[j][0])+Math.abs(x[i][1]-x[j][1])===1?1:0)}return c}
 function drawReps(){const e=V.examples[cur],r=+$('rc').value,R=e.recs[r],nc=natContacts(e.native);
   heat($('zmap'),null,null,{rgb:R.zrgb});heat($('cmap'),e.pcontact,nc);heat($('covm'),e.cov,nc,{upc:'--B'});
   const sym=a=>a.map((row,i)=>row.map((v,j)=>v));const mx=a=>Math.max(...a.flat()),nrm=a=>{const m=mx(a)||1;return a.map(r=>r.map(v=>v/m))};heat($('attn'),nrm(R.row),nrm(R.ipa),{upc:'--cob',loc:'--ok'});
+  if(e.pae){const inv=a=>a.map(r=>r.map(v=>1-Math.min(v,2)/2));heat($('paem'),inv(e.pae),inv(e.ae),{upc:'--ok',loc:'--ok',diag:1});const mp=e.pae.flat().reduce((a,b)=>a+b,0)/(L*L),ma=e.ae.flat().reduce((a,b)=>a+b,0)/(L*L);$('paenote').innerHTML=`Mean PAE <b>${f2(mp)}</b> against a true aligned error of <b>${f2(ma)}</b> lattice units for this protein. The PAE head is trained on the final structure of each prediction, like pLDDT, and reads the pair representation without changing it.`}
   const s=$('srep'),W=s.clientWidth,H=s.clientHeight;if(W){const cw=(W-90)/L;let h='';[['m₁',R.m0rgb],['s',R.srgb]].forEach(([lab,c],k)=>{h+=`<text x="4" y="${18+k*34+14}">${lab}</text>`;
     c.forEach((v,i)=>h+=`<rect x="${40+i*cw}" y="${12+k*34}" width="${cw-2}" height="26" rx="3" fill="rgb(${Math.round(255*v[0])},${Math.round(255*v[1])},${Math.round(255*v[2])})"/>`)});
     h+=Array.from(e.seq).map((ch,i)=>`<text x="${40+(i+0.5)*cw}" y="${H-4}" text-anchor="middle" class="mono" style="fill:var(${ch==='A'?'--A':'--B'})">${ch}</text>`).join('');s.innerHTML=h}
