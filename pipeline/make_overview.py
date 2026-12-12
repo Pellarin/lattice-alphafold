@@ -38,6 +38,16 @@ network's mirror-image errors fell from 11% to 2.4% of the unknown group.</li>
 </ul>
 <p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
 energy −7.30: contacts −5.03, bending −1.24, burial −1.03.</p>
+<h2>How stable the proteins are</h2>
+<p><img src="../melting.png" alt="Histogram of the melting temperatures of all 1,978 proteins" style="width:100%;height:auto"></p>
+<p>The same force field sets how much each protein resists heat. At temperature T every one of the 30,073 conformations is populated
+in proportion to its Boltzmann weight, and the melting temperature T<sub>m</sub> is where the native fold holds half the population
+(see the mathematics of the next box). Over all 1,978 proteins T<sub>m</sub> runs from 0.17 to 1.52 energy units, with a median of
+0.46 and half of the proteins between 0.35 and 0.62; only 3% melt above 1. The distribution has a long tail of very stable
+proteins, mostly those with a large gap to their second-best conformation. The running example melts
+at 0.40, a little below the median. The universe page shows the same histogram live for any dataset you generate, and lets you
+change the force field. The figure is made by <span class="mono">pipeline/melting.js</span> and
+<span class="mono">pipeline/plot_melting.py</span>.</p>
 '''),
 ('exact-folding', 'Exact folding', 'Universe', 381, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
 <p>On a 2D square lattice a chain of 12 residues has exactly <b>30,073 self-avoiding conformations</b>, once the first bond is fixed
