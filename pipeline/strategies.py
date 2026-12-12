@@ -157,11 +157,11 @@ def plot():
             ax.plot(k - 0.12, 100 * r['homology']['exact'], 'o', color=c_h, ms=6, alpha=0.9)
             ax.plot(k + 0.12, 100 * r['unknown']['exact'], 's', color=c_u, ms=6, alpha=0.9)
     hm = 100 * ref['homology_models']['exact']
-    ax.axhline(hm, color=c_h, ls=':', lw=1); ax.text(4.45, hm - 1, 'copying the closest known homolog', color=c_h, fontsize=8, ha='right', va='top')
-    ax.set_xticks(range(len(order)), [names[k] for k in order]); ax.set_xlim(-0.5, 4.5); ax.set_ylim(40, 92); ax.set_ylabel('Right fold (%)')
-    ax.plot([], [], 'o', color=c_h, label='homology group (481 proteins)'); ax.plot([], [], 's', color=c_u, label='unknown group (481 proteins)')
+    ax.axhline(hm, color=c_h, ls=':', lw=1); ax.text(4.45, hm + 1, 'copying the closest known homolog', color=c_h, fontsize=8, ha='right', va='bottom')
+    ax.set_xticks(range(len(order)), [names[k] for k in order]); ax.set_xlim(-0.5, 4.5); ax.set_ylim(min(30, 5 * int(hm // 5)), 95); ax.set_ylabel('Right fold (%)')
+    ax.plot([], [], 'o', color=c_h, label=f"homology group ({R['opt_s0']['homology']['n']} proteins)"); ax.plot([], [], 's', color=c_u, label=f"unknown group ({R['opt_s0']['unknown']['n']} proteins)")
     ax.legend(loc='upper left', fontsize=8, frameon=False)
-    ax.set_title('With 577 known structures, fold-balanced and longer training beats every data strategy (one run)', loc='left')
+    ax.set_title(f"With {R['opt_s0']['n_train']} known structures, fold-balanced and longer training beats every data strategy", loc='left')
     fig.savefig(os.path.join(docs, 'strategies.png')); print('saved strategies.png and strategies.csv')
 
 def score_refs():

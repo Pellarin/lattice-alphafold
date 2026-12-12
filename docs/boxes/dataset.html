@@ -24,8 +24,9 @@ stores the sequence, the native coordinates, the energy, the gap and its multipl
 <h2>What to do with only 40% of the structures</h2>
 <p><img src="../strategies.png" alt="Right-fold rate on the homology and unknown groups for five training strategies" style="width:100%;height:auto"></p>
 <p>Five ways of training on the known structures, each scored on the homology and unknown groups (one point per training run).
-Adding the homology models as training data makes things worse, because half of them have the wrong fold. Self-distillation (adding
-the network's own confident predictions) and fold-balanced sampling change little. What helps is training better: sampling folds
+Adding the homology models as training data makes things worse, because nearly two thirds of them have the wrong fold.
+Self-distillation (adding the network's own confident predictions) helps a little and fold-balanced sampling more (unknown group
+58–60% → 63–65% and 68%), but what helps most is training better (84%): sampling folds
 evenly and training twice as long with a higher learning rate and stronger weight decay, which is the recipe the pages now use.
 The numbers are in <a href="../strategies.csv">strategies.csv</a>.</p>
 <p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>

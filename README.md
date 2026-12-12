@@ -100,23 +100,23 @@ but residue by residue it follows the true error only loosely (correlation 0.21)
 
 ## Fewer structures, better training
 
-With only 40% of the structures known, we compared five ways of training, all on the same 577 known structures and scored on the
+With only 40% of the structures known, we compared five ways of training, all on the same 711 known structures and scored on the
 homology and unknown groups (`pipeline/strategies.py`):
 
 | Strategy | Training examples | Homology group right | Unknown group right |
 |---|---|---|---|
-| Known structures only (2 runs) | 577 | 72%, 73% | 54%, 55% |
-| Fold-balanced sampling | 577 | 72% | 57% |
-| + homology models (structure copied from the closest known hit) | 1,058 | 62% | 44% |
-| + self-distillation (the network's own confident predictions) | 1,322 | 70%, 70% | 58%, 53% |
-| **Fold-balanced sampling + optimised training** | **577** | **85%** | **70%** |
-| Copying the closest known homolog (no network) | – | 47% | – |
+| Known structures only (2 runs) | 711 | 78%, 77% | 60%, 58% |
+| Fold-balanced sampling | 711 | 81% | 68% |
+| + homology models (structure copied from the closest known hit) | 1,304 | 64% | 43% |
+| + self-distillation (the network's own confident predictions) | 1,570 | 77%, 79% | 63%, 65% |
+| **Fold-balanced sampling + optimised training** | **711** | **91%** | **84%** |
+| Copying the closest known homolog (no network) | – | 37% | – |
 
 ![Right-fold rate for each training strategy](docs/strategies.png)
 
 *Each point is one training run; the first four strategies train for 3,000 steps, the last for 6,000 with a higher learning rate and
-stronger weight decay. Homology models hurt because half of them have the wrong fold; self-distillation and fold-balancing alone
-change little; training better is what helps. The pages use this last recipe. Full numbers: `docs/strategies.csv`.*
+stronger weight decay. Homology models hurt because nearly two thirds of them have the wrong fold; self-distillation helps a little and
+fold-balancing more, but training better is what helps most. The pages use this last recipe. Full numbers: `docs/strategies.csv`.*
 
 In the browser, the forward pass is a plain JavaScript port of the PyTorch model. It matches PyTorch to within 1e-5 in coordinates (`pipeline/check.js`).
 

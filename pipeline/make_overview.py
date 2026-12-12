@@ -67,8 +67,9 @@ stores the sequence, the native coordinates, the energy, the gap and its multipl
 <h2>What to do with only 40% of the structures</h2>
 <p><img src="../strategies.png" alt="Right-fold rate on the homology and unknown groups for five training strategies" style="width:100%;height:auto"></p>
 <p>Five ways of training on the known structures, each scored on the homology and unknown groups (one point per training run).
-Adding the homology models as training data makes things worse, because half of them have the wrong fold. Self-distillation (adding
-the network's own confident predictions) and fold-balanced sampling change little. What helps is training better: sampling folds
+Adding the homology models as training data makes things worse, because nearly two thirds of them have the wrong fold.
+Self-distillation (adding the network's own confident predictions) helps a little and fold-balanced sampling more (unknown group
+58–60% → 63–65% and 68%), but what helps most is training better (84%): sampling folds
 evenly and training twice as long with a higher learning rate and stronger weight decay, which is the recipe the pages now use.
 The numbers are in <a href="../strategies.csv">strategies.csv</a>.</p>
 '''),
@@ -131,8 +132,8 @@ step), and the checkpoint that scores best on the 80 held-out known structures i
 and distogram losses over training, on a log scale.</p>
 <p><img src="../strategies.png" alt="Right-fold rate on the homology and unknown groups for five training strategies" style="width:100%;height:auto"></p>
 <p>This recipe came out of a comparison of five strategies (one point per training run): with the original 3,000 steps and uniform
-sampling, the network got 54–55% of the unknown group right; with this recipe, 70%. One caveat: the longer training fits the
-training set almost perfectly (98% right), and the confidence heads became overconfident (see the Database MSA box).</p>
+sampling, the network got 58–60% of the unknown group right; with this recipe, 84%. One caveat: the longer training fits the
+training set almost perfectly (99% right), and the pLDDT head became overconfident (see the Database MSA box).</p>
 '''),
 ('your-sequence', 'Your sequence', 'Playground', 45, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
 <p>In the playground you can type any 12-letter sequence of A and B, all 4,096 of them, not only the proteins. The page tells you
