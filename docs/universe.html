@@ -130,13 +130,15 @@ button:hover:not(:disabled){filter:brightness(1.1)}button:focus-visible,input:fo
   <h2>The dataset</h2>
   <p id="dsintro">Generate a dataset to see its statistics here. Each entry is a foldable sequence with its native coordinates, contact map, energy and gap.</p>
   <div class="dsgrid">
-    <div><h3>How many sequences fold into each fold</h3><p>Folds ranked by the number of sequences that adopt them (designability). Over all 4,096 sequences of length 12, the top fold has 17 sequences and the median fold one: a few folds attract many sequences, as in real protein space. A random sample of a few hundred hides this.</p><div class="fig"><svg id="des"></svg></div></div>
+    <div><h3>How many sequences fold into each fold</h3><p>Folds ranked by the number of sequences that adopt them (designability). Over all 4,096 sequences of length 12, the top fold has 16 sequences and the median fold one: a few folds attract many sequences, as in real protein space. A random sample of a few hundred hides this.</p><div class="fig"><svg id="des"></svg></div></div>
     <div><h3>Energy gaps of the sequences tried</h3><p>Gap between the native and the second-best conformation, for every sequence tried. Only those right of the threshold become proteins of the dataset; 40% of them, picked at random, are the structures known to the network.</p><div class="fig"><svg id="gaps"></svg></div></div>
+    <div><h3>Melting temperatures of the proteins</h3><p>For every protein of the dataset, the temperature T<sub>m</sub> at which its native fold holds half the Boltzmann population (the folding temperature T<sub>f</sub> above). The dashed line is the median; the blue line is the sequence shown at the top of the page, when it is a protein.</p><div class="fig"><svg id="tms"></svg></div></div>
+    <div><h3>Melting temperature against energy gap</h3><p>One point per protein. A larger gap to the next conformation usually means a fold that survives to higher temperature, but the gap is not the whole story: many conformations just above the gap melt a protein sooner than one competitor does.</p><div class="fig"><svg id="tmgap"></svg></div></div>
   </div>
   <div class="gal" id="gal"></div>
   <div class="exp">
     <h3>Export</h3>
-    <p class="note">JSON with one record per protein: sequence, native coordinates (first bond along +x), contacts, energy, gap and p<sub>nat</sub> at T = 0.5. The force field is not included unless you tick the box, so the rules stay hidden from the model.</p>
+    <p class="note">JSON with one record per protein: sequence, native coordinates (first bond along +x), contacts, energy, gap, p<sub>nat</sub> at T = 0.5 and melting temperature. The force field is not included unless you tick the box, so the rules stay hidden from the model.</p>
     <div class="chk"><label><input type="checkbox" id="incFF"> include the hidden force field (for checking only)</label></div>
     <div class="btns"><button id="copy">Copy JSON</button></div>
     <textarea id="json" readonly aria-label="Dataset as JSON"></textarea>
@@ -241,6 +243,14 @@ function fold(seq){const E=enumerate(seq.length),en=energies(E,seq);let b=0,b2=I
   for(let c=1;c<E.nc;c++){if(en[c]<en[b]){b2=en[b];b=c}else if(en[c]<b2)b2=en[c]}
   return{E,en,c:b,e:en[b],gap:b2-en[b]}}
 function pnat(f,T){let z=0;for(let c=0;c<f.en.length;c++)z+=Math.exp(-(f.en[c]-f.e)/T);return 1/z}
+// melting temperature: where p_nat falls to one half. The non-native energies are binned (0.02 wide, each bin at its mean energy),
+// which keeps the search cheap for thousands of sequences while staying within about 0.1% of the exact sum.
+function tmelt(f){const w=0.02,nb=2048,n=new Float64Array(nb),sm=new Float64Array(nb);
+  for(let c=0;c<f.en.length;c++){if(c===f.c)continue;const d=f.en[c]-f.e,k=Math.min(nb-1,Math.floor(d/w));n[k]++;sm[k]+=d}
+  const ks=[],ms=[];for(let k=0;k<nb;k++)if(n[k]){ks.push(n[k]);ms.push(sm[k]/n[k])}
+  const p=T=>{let z=1;for(let q=0;q<ks.length;q++)z+=ks[q]*Math.exp(-ms[q]/T);return 1/z};
+  let lo=0.005,hi=10;if(p(lo)<0.5)return 0;if(p(hi)>=0.5)return hi;
+  for(let it=0;it<40;it++){const m=Math.sqrt(lo*hi);if(p(m)>=0.5)lo=m;else hi=m}return Math.sqrt(lo*hi)}
 const parse=s=>Array.from(s.toUpperCase()).filter(ch=>ch==='A'||ch==='B').map(ch=>ch==='A'?0:1);
 const str=seq=>seq.map(v=>v?'B':'A').join('');
 
@@ -284,13 +294,13 @@ function drawNums(){if(!cur)return;const f=cur.f,nC=f.E.cOff[f.c+1]-f.E.cOff[f.c
   $('nums').innerHTML=rows.map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('')}
 function setSeq(seq){if(seq.length<6||seq.length>14){$('seqnote').textContent='Use 6 to 14 residues.';return}
   cur={seq,f:fold(seq)};$('seq').value=str(seq);$('seqnote').textContent=`${seq.length} residues, ${seq.filter(v=>!v).length} A, ${seq.filter(v=>v).length} B`;drawAll()}
-function drawAll(){drawFold();drawDOS();drawPT();drawNums()}
+function drawAll(){drawFold();drawDOS();drawPT();drawNums();drawTm()}
 
 // ---------- dataset ----------
 function generate(){if(genBusy)return;genBusy=true;$('gen').disabled=true;const N=D.N,all=D.ns>=2**N,total=all?2**N:D.ns,E=enumerate(N),r=mulberry(F.seed*131+N*7+Math.round(D.fa*100)),seen=new Set(),recs=[],gaps=[];let tried=0;const t0=performance.now();
   const chunk=()=>{const tEnd=performance.now()+40;
     while(tried<total&&performance.now()<tEnd){let seq,k,guard=0;if(all){seq=Array.from({length:N},(_,i)=>(tried>>i)&1);k=str(seq)}else{do{seq=Array.from({length:N},()=>r()<D.fa?0:1);k=str(seq);guard++}while(seen.has(k)&&guard<50);seen.add(k)}tried++;
-      const f=fold(seq);gaps.push(f.gap);if(f.gap>=D.gp)recs.push({seq:k,c:f.c,e:f.e,gap:f.gap,p:pnat(f,0.5)})}
+      const f=fold(seq);gaps.push(f.gap);if(f.gap>=D.gp)recs.push({seq:k,c:f.c,e:f.e,gap:f.gap,p:pnat(f,0.5),tm:tmelt(f)})}
     $('bar').style.width=(100*tried/total)+'%';$('gstat').textContent=`${tried} of ${total} tried, ${recs.length} foldable`;
     if(tried<total)setTimeout(chunk,0);else{genBusy=false;$('gen').disabled=false;data={N,E,recs,gaps,tried,all,ms:performance.now()-t0};drawDataset()}};
   chunk()}
@@ -305,13 +315,29 @@ function drawDataset(){if(!data)return;const {recs,gaps,tried,E}=data,fc=new Map
     let h=axes(W,H,m,[0,mx/2,mx].map(v=>[v.toFixed(2),sx(v)]),[0,cm].map(v=>[v,sy(v)]),'energy gap','sequences');
     h+=cnt.map((c,k)=>`<rect x="${sx(k*bw)}" y="${sy(c)}" width="${Math.max(1,(W-m.l-m.r)/nb-1)}" height="${H-m.b-sy(c)}" fill="var(${k*bw>=D.gp?'--ok':'--rule'})"/>`).join('');
     h+=`<line x1="${sx(D.gp)}" x2="${sx(D.gp)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--bad)" stroke-width="2"/><text x="${sx(D.gp)+6}" y="${m.t+12}" style="fill:var(--bad)">threshold</text>`;s.innerHTML=h}}
+  drawTm();
   // gallery: one example per fold, most designable first
   const ex=ranks.slice(0,48).map(([c,k])=>{const r=recs.find(x=>x.c===c);return{...r,k}});
   $('gal').innerHTML=ex.map((r,q)=>{const p=coords(E,r.c),seq=parse(r.seq);return`<button data-s="${esc(r.seq)}" aria-label="Show ${esc(r.seq)}"><svg viewBox="0 0 100 100">${foldSVG(p,seq,contacts(E,r.c),100,100,{cw:1,bw:3,rr:0.28,pad:0.8})}</svg>${esc(r.seq)}<small>fold ${q+1} · ${r.k} seq · gap ${r.gap.toFixed(2)}</small></button>`}).join('');
   writeJSON()}
+function drawTm(){if(!data)return;const tms=data.recs.map(r=>r.tm).sort((a,b)=>a-b);if(!tms.length){$('tms').innerHTML='';$('tmgap').innerHTML='';return}
+  const med=tms[Math.floor(tms.length/2)],q1=tms[Math.floor(tms.length/4)],q3=tms[Math.floor(3*tms.length/4)],mx=Math.max(tms[tms.length-1]*1.05,0.1);
+  const curTm=cur&&cur.f.gap>=D.gp?tmelt(cur.f):null;
+  {const s=$('tms'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:40,r:10,t:16,b:40},nb=40,bw=mx/nb,cnt=new Array(nb).fill(0);tms.forEach(t=>cnt[Math.min(nb-1,Math.floor(t/bw))]++);
+    const cm=Math.max(...cnt),sx=v=>m.l+v/mx*(W-m.l-m.r),sy=v=>H-m.b-v/cm*(H-m.t-m.b);
+    let h=axes(W,H,m,[0,mx/2,mx].map(v=>[v.toFixed(2),sx(v)]),[0,cm].map(v=>[v,sy(v)]),'melting temperature T_m','proteins');
+    h+=cnt.map((c,k)=>`<rect x="${sx(k*bw)}" y="${sy(c)}" width="${Math.max(1,(W-m.l-m.r)/nb-1)}" height="${H-m.b-sy(c)}" fill="var(--ok)"/>`).join('');
+    h+=`<line x1="${sx(med)}" x2="${sx(med)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${sx(med)+6}" y="${m.t+12}">median ${med.toFixed(2)} (quartiles ${q1.toFixed(2)}–${q3.toFixed(2)})</text>`;
+    if(curTm!==null)h+=`<line x1="${sx(curTm)}" x2="${sx(curTm)}" y1="${m.t+20}" y2="${H-m.b}" stroke="var(--cob)" stroke-width="2.5"/><text x="${sx(curTm)+6}" y="${m.t+32}" style="fill:var(--cob)">${esc(str(cur.seq))} ${curTm.toFixed(2)}</text>`;
+    s.innerHTML=h}}
+  {const s=$('tmgap'),W=s.clientWidth,H=s.clientHeight;if(W){const m={l:40,r:10,t:16,b:40},gx=Math.max(...data.recs.map(r=>r.gap))*1.05,sx=v=>m.l+v/gx*(W-m.l-m.r),sy=v=>H-m.b-v/mx*(H-m.t-m.b);
+    let h=axes(W,H,m,[0,gx/2,gx].map(v=>[v.toFixed(2),sx(v)]),[0,mx/2,mx].map(v=>[v.toFixed(2),sy(v)]),'energy gap','T_m');
+    h+=data.recs.map(r=>`<circle cx="${sx(r.gap).toFixed(1)}" cy="${sy(r.tm).toFixed(1)}" r="2.2" fill="var(--ok)" fill-opacity=".45"/>`).join('');
+    if(curTm!==null)h+=`<circle cx="${sx(cur.f.gap)}" cy="${sy(curTm)}" r="5" fill="none" stroke="var(--cob)" stroke-width="2.5"/>`;
+    s.innerHTML=h}}}
 function writeJSON(){if(!data)return;const out={description:'Lattice proteins: two-letter alphabet (A,B), 2D square lattice, native folds from a hidden multi-body force field by exact enumeration',
     lattice:'square 2D, first bond along +x, coordinates are integers',length:data.N,min_gap:D.gp,fraction_A:D.fa,force_field_seed:F.seed,strengths:{contact:F.sc,bending:F.sb,burial:F.su},n_tried:data.tried,
-    proteins:data.recs.map((r,i)=>({id:i,sequence:r.seq,coords:coords(data.E,r.c),contacts:contacts(data.E,r.c),energy:+r.e.toFixed(4),gap:+r.gap.toFixed(4),p_native_T05:+r.p.toFixed(4),fold_id:r.c}))};
+    proteins:data.recs.map((r,i)=>({id:i,sequence:r.seq,coords:coords(data.E,r.c),contacts:contacts(data.E,r.c),energy:+r.e.toFixed(4),gap:+r.gap.toFixed(4),p_native_T05:+r.p.toFixed(4),t_melt:+r.tm.toFixed(4),fold_id:r.c}))};
   if($('incFF').checked)out.hidden_force_field={contexts:'triplet index = 9*s[i-1]+3*s[i]+s[i+1], window index = 81*s[i-2]+27*s[i-1]+9*s[i]+3*s[i+1]+s[i+2], with A=0, B=1, chain end=2',
     epsilon_27x27:Array.from(FF.eps,v=>+v.toFixed(4)),tau_243x3_straight_left_right:Array.from(FF.tau,v=>+v.toFixed(4)),kappa_27x4:Array.from(FF.kap,v=>+v.toFixed(4))};
   $('json').value=JSON.stringify(out)}
@@ -340,7 +366,7 @@ function labels(){$('ffsV').textContent=F.seed;$('scV').textContent=F.sc.toFixed
   const counts={8:'1,067',9:'2,915',10:'4,067',11:'11,107',12:'30,073',13:'81,595',14:'220,375'};$('Nnote').textContent=`${counts[D.N]||''} conformations to score per sequence${D.N>=14?' (about 15 ms each)':''}.`}
 function randomFoldable(){const N=cur?cur.seq.length:D.N,r=Math.random;for(let k=0;k<200;k++){const seq=Array.from({length:N},()=>r()<D.fa?0:1),f=fold(seq);if(f.gap>=D.gp){cur={seq,f};$('seq').value=str(seq);$('seqnote').textContent=`${N} residues, found after ${k+1} tries`;drawAll();return}}
   $('seqnote').textContent='No foldable sequence found in 200 tries: lower the gap or change the field.'}
-let deb=null;const ffChange=()=>{clearTimeout(deb);deb=setTimeout(()=>{makeFF();if(cur)setSeq(cur.seq);drawRules();if(data){data=null;$('gal').innerHTML='';$('json').value='';$('dsintro').textContent='The force field changed: generate the dataset again.';$('des').innerHTML='';$('gaps').innerHTML=''}},120)};
+let deb=null;const ffChange=()=>{clearTimeout(deb);deb=setTimeout(()=>{makeFF();if(cur)setSeq(cur.seq);drawRules();if(data){data=null;$('gal').innerHTML='';$('json').value='';$('dsintro').textContent='The force field changed: generate the dataset again.';$('des').innerHTML='';$('gaps').innerHTML='';$('tms').innerHTML='';$('tmgap').innerHTML=''}},120)};
 [['ffs','seed'],['sc','sc'],['sb','sb'],['su','su']].forEach(([id,k])=>$(id).addEventListener('input',e=>{F[k]=+e.target.value;labels();ffChange()}));
 [['N','N'],['ns','ns'],['fa','fa'],['gp','gp']].forEach(([id,k])=>$(id).addEventListener('input',e=>{D[k]=+e.target.value;labels();if(k==='gp'&&cur){drawNums();drawFold()}}));
 $('seq').addEventListener('input',e=>{const s=parse(e.target.value);if(s.length>=6&&s.length<=14){cur={seq:s,f:fold(s)};$('seqnote').textContent=`${s.length} residues`;drawAll()}else $('seqnote').textContent='Use 6 to 14 letters A or B.'});
@@ -351,7 +377,7 @@ $('incFF').addEventListener('change',writeJSON);
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('json').value);$('copy').textContent='Copied'}catch(e){$('json').select();$('copy').textContent='Select and copy (Ctrl/Cmd+C)'}setTimeout(()=>$('copy').textContent='Copy JSON',2000)});
 $('gal').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setSeq(parse(b.dataset.s));window.scrollTo({top:0,behavior:'smooth'})}});
 $('reveal').addEventListener('toggle',drawRules);
-const ro=new ResizeObserver(()=>{drawAll();if(data)drawDataset();drawRules()});['fig','dos','pT','des','gaps','heps'].forEach(id=>ro.observe($(id)));
+const ro=new ResizeObserver(()=>{drawAll();if(data)drawDataset();drawRules()});['fig','dos','pT','des','gaps','tms','tmgap','heps'].forEach(id=>ro.observe($(id)));
 makeFF();labels();setSeq(parse($('seq').value));
 }
 </script>
