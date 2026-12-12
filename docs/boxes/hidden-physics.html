@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hidden physics · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Hidden physics · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
 <h1>Hidden physics</h1>
@@ -24,6 +27,52 @@ network's mirror-image errors fell from 11% to 2.4% of the unknown group.</li>
 </ul>
 <p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
 energy −7.30: contacts −5.03, bending −1.24, burial −1.03.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>A conformation \(X = (x_1,\dots,x_L)\) puts residue \(i\) on the lattice site \(x_i \in \mathbb{Z}^2\). Its energy for sequence
+\(s\) is</p>
+\[ E(X \mid s) \;=\; \underbrace{\sum_{(i,j)\in \mathcal{C}(X)} \varepsilon(c_i, c_j)}_{\text{contacts}}
+   \;+\; \underbrace{\sum_{i=2}^{L-1} \tau\big(c^{(5)}_i,\, t_i(X)\big)}_{\text{bending}}
+   \;+\; \underbrace{\sum_{i=1}^{L} \kappa\big(c_i,\, n_i(X)\big)}_{\text{burial}} \]
+<p>with the contact set, the number of contacts of each residue and the turn at each inner residue:</p>
+\[ \mathcal{C}(X) = \{(i,j) : j > i+1,\ \lVert x_i - x_j \rVert_1 = 1\},\qquad
+   n_i(X) = \#\{\,j : (i,j) \text{ or } (j,i) \in \mathcal{C}(X)\}, \]
+\[ t_i(X) \in \{\text{straight}, \text{left}, \text{right}\}. \]
+<p>The three tables are drawn once from a seeded random generator (Mulberry32, Gaussian numbers by Box–Muller), with strengths
+\(\sigma_c = 1.5\), \(\sigma_b = 0.8\), \(\sigma_u = 0.4\). Each context \(a\) gets a hidden two-dimensional vector
+\(v_a \sim \mathcal{N}(0, I_2)\), and with independent standard Gaussians \(\xi, \beta, \eta\):</p>
+\[ \varepsilon(a,b) = -\sigma_c\big(v_{a,1}v_{b,1} + \tfrac12\, v_{a,2}v_{b,2}\big) + 0.3\,\sigma_c\,\xi_{ab}\quad(\text{symmetric}),\qquad
+   \tau(c,t) = \sigma_b\,\xi_{ct}, \]
+\[ \kappa(a,n) = \sigma_u\big(\beta_a\, n + \tfrac12\,\eta_{an}\,[\,n \ge 2\,]\big). \]
+<p>The low-rank part of \(\varepsilon\) makes contexts with aligned vectors attract each other, a hidden “hydrophobicity” in two
+dimensions; the noise makes each pair a little different.</p>
+<p><b>Why only bending is chiral.</b> The mirror image \(\bar X\) (reflect \(y \to -y\)) has the same contacts and the same
+\(n_i\), and swaps every left turn for a right turn. So the energy difference between a fold and its mirror image comes from bending
+alone:</p>
+\[ E(\bar X \mid s) - E(X \mid s) = \sum_{i=2}^{L-1} \Big[\tau\big(c^{(5)}_i, \bar t_i\big) - \tau\big(c^{(5)}_i, t_i\big)\Big],
+   \qquad \bar t = \text{left} \leftrightarrow \text{right}. \]
+<p>Its typical size grows in proportion to \(\sigma_b\), which is why doubling \(\sigma_b\) pushed mirror images further away.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Drawing the force field</b> · <span class="mono">pipeline/core.js · makeFF</span></p><pre class="code">r = mulberry32(seed*9973 + 17)       # seeded uniform generator; gauss(r) = Box-Muller
+v[a] = (gauss(r), gauss(r))  for a in 0..26         # hidden 2D vector per 3-residue context
+for a in 0..26, b in a..26:
+    eps[a][b] = eps[b][a] = -sc*(v[a].x*v[b].x + 0.5*v[a].y*v[b].y) + 0.3*sc*gauss(r)
+for c in 0..242, t in {straight, left, right}:
+    tau[c][t] = sb*gauss(r)                         # sb = 0.8, the chiral term
+for a in 0..26:
+    beta = gauss(r)
+    for n in 0..3:
+        kap[a][n] = su*(beta*n + 0.5*gauss(r)*(n &gt;= 2))</pre>
+<p class="src"><b>Energy of every conformation</b> · <span class="mono">pipeline/core.js · energies</span></p><pre class="code">function energies(seq):
+    c3, c5 = ctx(seq)
+    for each conformation c:                         # 30,073 of them, from enumerate()
+        e = sum over inner residues i of tau[c5[i]][turn[c][i]]
+        nc = zeros(N)
+        for (i, j) in contacts[c]:
+            e += eps[c3[i]][c3[j]]; nc[i] += 1; nc[j] += 1
+        e += sum over i of kap[c3[i]][nc[i]]
+        E[c] = e
+    return E</pre>
 <p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
 <nav class="pn"><a href="sequence.html">← Sequence</a><a href="exact-folding.html">Exact folding →</a></nav>
 </main></body></html>

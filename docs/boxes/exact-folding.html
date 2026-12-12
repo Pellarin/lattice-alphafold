@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exact folding · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Exact folding · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
 <h1>Exact folding</h1>
@@ -14,6 +17,45 @@ fold (blue) is the single lowest point at −7.30; the second-best conformation 
 <b>energy gap</b>.</p>
 <p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
 as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>Let \(\Omega_L\) be the set of self-avoiding walks of \(L\) sites on \(\mathbb{Z}^2\) with \(x_1 = (0,0)\) and \(x_2 = (1,0)\).
+Fixing the first bond removes the rotations and translations but keeps the mirror images, so \(|\Omega_{12}| = 30{,}073\). A walk is
+stored as its \(L-2\) turns, \(t \in \{\text{S},\text{L},\text{R}\}^{L-2}\). For every sequence:</p>
+\[ X^\ast(s) = \arg\min_{X \in \Omega_L} E(X \mid s), \qquad
+   \Delta(s) = \min_{X \ne X^\ast} E(X \mid s) - E(X^\ast \mid s), \]
+\[ s \text{ is a protein} \iff \Delta(s) \ge 0.3. \]
+<p>At temperature \(T\) (energy units, \(k_B = 1\)) the conformations are Boltzmann distributed, and the native population and the
+melting temperature are</p>
+\[ p_{\mathrm{nat}}(T) = \frac{e^{-E^\ast/T}}{\sum_{X \in \Omega_L} e^{-E(X \mid s)/T}}
+   = \Big(1 + \sum_{X \ne X^\ast} e^{-(E(X\mid s) - E^\ast)/T}\Big)^{-1}, \qquad p_{\mathrm{nat}}(T_m) = \tfrac12 . \]
+<p>\(p_{\mathrm{nat}}\) falls monotonically with \(T\), so \(T_m\) is found by bisection. The gap controls the start of the curve
+(\(p_{\mathrm{nat}} \approx 1 - e^{-\Delta/T}\) at low \(T\)); the number of conformations just above the gap controls where it
+crosses one half.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Enumerating the conformations</b> · <span class="mono">pipeline/core.js · enumerate</span></p><pre class="code">function enumerate(N):               # depth-first search over self-avoiding walks
+    place residue 1 at (0,0), residue 2 at (1,0)     # first bond along +x
+    rec(k):                                          # residues 1..k+1 are placed
+        if k == N-1:
+            store the turns (straight / left / right) of the walk
+            store its contacts: pairs (i, j), j &gt; i+1, on adjacent sites
+            return
+        for each of the 4 lattice directions d (not straight back):
+            if the site next to residue k+1 in direction d is free:
+                place residue k+2 there; rec(k+1); remove it
+    rec(1)</pre>
+<p class="src"><b>Folding a sequence</b> · <span class="mono">pipeline/core.js · fold, pnat</span></p><pre class="code">function fold(seq):
+    E = energies(seq)
+    best = argmin E;  second = smallest E[c] with c != best
+    return native = best, energy = E[best], gap = second - E[best]
+
+function pnat(fold, T):
+    Z = sum over c of exp(-(E[c] - E[best]) / T)
+    return 1 / Z
+
+function tmelt(fold):                                # docs/universe.html
+    bin the non-native gaps E[c] - E[best] (width 0.02, each bin at its mean)
+    bisect T in [0.005, 10] (geometric midpoints, 40 steps) until pnat(T) = 1/2</pre>
 <p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
 <nav class="pn"><a href="hidden-physics.html">← Hidden physics</a><a href="dataset.html">Dataset →</a></nav>
 </main></body></html>

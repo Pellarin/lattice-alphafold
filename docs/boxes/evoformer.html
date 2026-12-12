@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Evoformer · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Evoformer · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
 <h1>Evoformer</h1>
@@ -18,6 +21,43 @@ columns of the MSA into the pair (i, j); and the two <b>triangle multiplicative 
 (i, k) and (j, k) so that distances stay consistent. Triangle attention, MSA clustering and templates are left out.</p>
 <p>The image is the pair representation read out as a contact map for the example: predicted contact probability above the diagonal,
 native contacts below. Every native contact is predicted.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p><b>Embedding.</b> With alignment tokens \(a_{si}\), query letters \(s_i\) and learned tables \(E\):</p>
+\[ m_{si} = E_m[a_{si}] + E_t[s_i] \in \mathbb{R}^{32}, \qquad
+   z_{ij} = E_i[s_i] + E_j[s_j] + E_r[i - j] \in \mathbb{R}^{32}. \]
+<p><b>Row attention with pair bias</b> (4 heads \(h\), head size 8; \(q,k,v,g\) are linear maps of \(\mathrm{LN}(m)\)):</p>
+\[ \alpha^h_{sij} = \operatorname{softmax}_j\Big(\tfrac{1}{\sqrt 8}\, q^h_{si}\!\cdot k^h_{sj} + b^h\big(\mathrm{LN}(z_{ij})\big)\Big),
+   \qquad m_{si} \mathrel{+}= W_o\Big[\sigma(g^h_{si}) \odot \sum_j \alpha^h_{sij}\, v^h_{sj}\Big]_h \]
+<p><b>Column attention</b> mixes the rows at one position, ignoring padded rows:</p>
+\[ \alpha^h_{ist} = \operatorname{softmax}_{t:\,r_t = 1}\Big(\tfrac{1}{\sqrt 8}\, q^h_{si}\!\cdot k^h_{ti}\Big), \qquad
+   m_{si} \mathrel{+}= W_o\Big[\sigma(g^h_{si}) \odot \sum_t \alpha^h_{ist}\, v^h_{ti}\Big]_h \]
+<p><b>Outer product mean</b>, from the MSA to the pair (with \(a, b\) linear maps of \(\mathrm{LN}(m)\) to 8 numbers):</p>
+\[ z_{ij} \mathrel{+}= W_o \operatorname{vec}\Big(\frac{1}{\sum_s r_s}\sum_s r_s\; a_{si} \otimes b_{sj}\Big) \]
+<p><b>Triangle multiplicative updates</b>, outgoing and incoming edges (\(a = \sigma(a^g)\odot a^p\), likewise \(b\), all from
+\(\mathrm{LN}(z)\)):</p>
+\[ z_{ij} \mathrel{+}= \sigma(g_{ij}) \odot W_o\,\mathrm{LN}\Big(\sum_k a_{ik} \odot b_{jk}\Big), \qquad
+   z_{ij} \mathrel{+}= \sigma(g_{ij}) \odot W_o\,\mathrm{LN}\Big(\sum_k a_{ki} \odot b_{kj}\Big). \]
+<p><b>Transitions</b> on \(m\) and \(z\): \(x \mathrel{+}= W_2\,\mathrm{ReLU}(W_1\,\mathrm{LN}(x))\), 4 times wider inside.</p>
+<p><b>Recycling.</b> From the second pass on, the previous query row, pair representation and predicted positions are added back:</p>
+\[ m_{1i} \mathrel{+}= \mathrm{LN}(m^{\text{prev}}_{1i}), \qquad
+   z_{ij} \mathrel{+}= \mathrm{LN}(z^{\text{prev}}_{ij}) + E_d\big[\operatorname{bin}\lVert x^{\text{prev}}_i - x^{\text{prev}}_j\rVert\big]. \]</div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>One Evoformer block</b> · <span class="mono">pipeline/af_model.py · Evoformer.forward</span></p><pre class="code">m = m + RowAttention(m, bias from z, row mask)
+m = m + ColumnAttention(m, row mask)
+m = m + Transition(m)
+z = z + OuterProductMean(m, row mask)
+z = z + TriangleMultiplication(z, outgoing)
+z = z + TriangleMultiplication(z, incoming)
+z = z + Transition(z)</pre>
+<p class="src"><b>The trunk with recycling</b> · <span class="mono">pipeline/af_model.py · LatticeFold.forward</span></p><pre class="code">for r in 0 .. n_recycle:                           # gradients only through the last pass
+    m = Em[msa] + Et[query];  z = Ei[query_i] + Ej[query_j] + Er[i - j]
+    if r &gt; 0:
+        m[row 1] += LN(previous m[row 1])
+        z += LN(previous z) + Ed[distance bin of previous positions]
+    for block in 4 Evoformer blocks: m, z = block(m, z)
+    frames, positions = StructureModule(Linear(m[row 1]), z)
+    keep m[row 1], z, positions (detached) for the next pass</pre>
 <p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
 <nav class="pn"><a href="msa.html">← MSA</a><a href="structure.html">Structure module →</a></nav>
 </main></body></html>

@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Database MSA · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Database MSA · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Playground</div>
 <h1>Database MSA</h1>
@@ -16,6 +19,27 @@ proteins, with 16 rows for 84% (86% with 32). The true lDDT rises from 0.85 to 0
 random depths between 1 and 16 so that its confidence would fall when the alignment is shallow, but the longer training made both
 confidence heads overconfident, a known risk when a network fits its training set closely. With one MSA row, treat a high pLDDT with
 suspicion.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>The playground searches the whole universe with the training rule, but for every one of the 4,096 sequences, not only the
+proteins: the family of \(s\) is \(\{s' \ne s : \mu(s' \mid s) \le 2\}\), sorted by margin, and the 32 closest are kept. The slider
+picks the depth \(S\): the network reads the query and the first \(S - 1\) of them, \(a \in \{0,1\}^{S \times 12}\).</p>
+<p>The pLDDT the page reports is the expectation over the head's 10 classes, each at its centre:</p>
+\[ \mathrm{pLDDT}_i = \sum_{k=0}^{9} p_{ik}\;\frac{k + \tfrac12}{10}, \qquad \overline{\mathrm{pLDDT}} = \frac1L\sum_i \mathrm{pLDDT}_i . \]
+<p>The calibration plot compares, over the unknown group and for \(S \in \{1, 2, 4, 8, 16\}\), the mean of
+\(\overline{\mathrm{pLDDT}}\), the mean true lDDT and the exact-fold rate. A calibrated head would give
+\(\mathbb{E}[\overline{\mathrm{pLDDT}}] \approx \mathbb{E}[\mathrm{lDDT}]\) at every depth.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>The sequence database</b> · <span class="mono">pipeline/gen_db.js</span></p><pre class="code">for each sequence m in 0 .. 4095:
+    f = ground-state fold of m
+    family = [ (EX[s][f] - Emin[s], s)  for s != m  if EX[s][f] - Emin[s] &lt;= 2 ]
+    sort family by margin
+    db.seqs[m] = { fold f, gap, energy, n = len(family), msa = first 32 of family }</pre>
+<p class="src"><b>Depth calibration</b> · <span class="mono">pipeline/export_web.py</span></p><pre class="code">for S in [16, 8, 4, 2, 1]:
+    for the proteins of the unknown group:
+        out = model(query + first S-1 MSA rows, n_recycle = 3)
+        record exact = (snap(out.x) == native fold), mean pLDDT, mean true lDDT
+    store the three means for depth S</pre>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="your-sequence.html">← Your sequence</a><a href="prediction.html">Prediction →</a></nav>
 </main></body></html>

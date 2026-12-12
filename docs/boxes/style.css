@@ -8,4 +8,6 @@ main{max-width:880px;margin:0 auto;padding:28px 20px 60px}a{color:var(--link)}
 .fig svg{width:min(100%,340px);height:auto}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.a{color:var(--A)}.b{color:var(--B)}
 li{margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}.go{margin:22px 0;padding:12px 16px;border:1px solid var(--rule);border-radius:8px}
+pre.code{background:light-dark(#f5f6fa,#151a2e);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 18px}
+.src{font-size:14px;color:var(--mute);margin:14px 0 4px}.src b{color:var(--ink)}.katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
 nav.pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px;border-top:1px solid var(--rule);padding-top:14px}

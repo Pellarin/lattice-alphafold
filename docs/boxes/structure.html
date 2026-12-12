@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Structure module · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Structure module · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
 <h1>Structure module</h1>
@@ -17,6 +20,50 @@ falling from 0.52 to 0.07 lattice units. The whole network is then run again wit
 up to 3 times), which brings the final RMSD of the example to 0.04.</p>
 <p>Frames are only rotated, never reflected, so the network cannot settle for the mirror image of the right fold, which matters
 because the hidden physics is chiral.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>Each residue carries a frame \(T_i = (R_i, t_i)\), a rotation \(R_i \in SO(2)\) and a position \(t_i \in \mathbb{R}^2\); a point
+\(p\) in the residue's local coordinates sits at \(T_i\,p = R_i\,p + t_i\). All frames start at \(R_i = I,\ t_i = 0\), and the single
+representation starts from the query row, \(s_i = W\,\mathrm{LN}(\mathrm{Linear}(m_{1i}))\).</p>
+<p><b>Invariant point attention</b> (4 heads, 4 query points, 4 value points). Each residue proposes points \(\tilde q^h_{ip},
+\tilde k^h_{ip}, \tilde v^h_{ip}\) in its own frame; the logits combine the single representation, the pair bias and the distance
+between the points once placed in space:</p>
+\[ \ell^h_{ij} = \sqrt{\tfrac13}\,\Big( \tfrac{1}{\sqrt{16}}\, q^h_i\!\cdot k^h_j + b^h(z_{ij})
+   - \frac{\gamma^h w_C}{2} \sum_{p} \big\lVert T_i\,\tilde q^h_{ip} - T_j\,\tilde k^h_{jp} \big\rVert^2 \Big), \qquad
+   \gamma^h = \operatorname{softplus}(\gamma^h_0),\ \ w_C = \sqrt{\tfrac{2}{9 \cdot 4}} . \]
+\[ \alpha^h_{ij} = \operatorname{softmax}_j \ell^h_{ij}, \qquad
+   o_i = \Big[\sum_j \alpha_{ij} v_j,\ \ \sum_j \alpha_{ij} z_{ij},\ \ T_i^{-1}\Big(\sum_j \alpha_{ij}\, T_j\,\tilde v_{jp}\Big),\ \
+   \Big\lVert T_i^{-1}(\cdots) \Big\rVert \Big]. \]
+<p><b>Why it is invariant.</b> A global motion \(T_g\) changes every frame to \(T_g T_i\). Distances
+\(\lVert T_g T_i \tilde q - T_g T_j \tilde k\rVert\) do not change, and \((T_g T_i)^{-1} T_g T_j = T_i^{-1} T_j\), so the output
+does not change either.</p>
+<p><b>Frame update.</b> After \(s \leftarrow \mathrm{LN}(s + \mathrm{IPA})\) and \(s \leftarrow \mathrm{LN}(s +
+\mathrm{Transition}(s))\), a linear layer gives an angle and a shift per residue, applied in the residue's own frame:</p>
+\[ (\theta_i, \delta_i) = W_{bb}\, s_i, \qquad t_i \leftarrow t_i + R_i\,\delta_i, \qquad R_i \leftarrow R_i\,R(\theta_i),
+   \qquad R(\theta) = \begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix}. \]
+<p>\(W_{bb}\) is initialised to zero, so an untrained network leaves every residue at the origin and training starts from no motion at all. The four
+layers share their weights, and the rotation is detached between layers (as in AlphaFold 2) so that its gradient stays stable. Since
+\(\det R(\theta) = +1\), no sequence of updates can ever reflect a frame.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Four layers with shared weights</b> · <span class="mono">pipeline/af_model.py · StructureModule.forward</span></p><pre class="code">s = Linear(LN(s));  z = LN(z)
+R[i] = identity;  t[i] = (0, 0)  for every residue          # &quot;black hole&quot; start
+repeat 4 times:
+    s = LN(s + IPA(s, z, R, t))
+    s = LN(s + Transition(s))
+    theta, dx, dy = Linear_bb(s)                            # initialised to zero
+    t[i] = t[i] + R[i] @ (dx[i], dy[i])     # shift in the residue&#x27;s own frame
+    R[i] = R[i] @ rotation(theta[i])
+    record (R, t);  R = stop_gradient(R)</pre>
+<p class="src"><b>Invariant point attention</b> · <span class="mono">pipeline/af_model.py · IPA2D.forward</span></p><pre class="code">q, k, v       = Linear(s)                    # 4 heads x 16
+qp, kp, vp    = Linear(s)                    # 4 heads x 4 points, local frame
+qg, kg, vg    = R[i] @ point + t[i]          # the same points in global coordinates
+logit[i,j,h]  = sqrt(1/3) * ( q.k / 4 + Linear(z[i,j])[h]
+                  - softplus(gamma[h]) * wC/2 * sum_p |qg[i,h,p] - kg[j,h,p]|^2 )
+a = softmax over j
+out_s  = sum_j a * v[j]                      # from the single representation
+out_z  = sum_j a * z[i,j]                    # from the pair representation
+out_pt = R[i]^T @ (sum_j a * vg[j] - t[i])   # attended points, back in i&#x27;s frame
+return Linear( concat(out_s, out_z, out_pt, |out_pt|) )</pre>
 <p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
 <nav class="pn"><a href="evoformer.html">← Evoformer</a><a href="losses.html">Losses →</a></nav>
 </main></body></html>

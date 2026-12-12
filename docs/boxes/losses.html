@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Losses · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Losses · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
 <h1>Losses</h1>
@@ -27,6 +30,52 @@ and distogram losses over training, on a log scale.</p>
 <p>This recipe came out of a comparison of five strategies (one point per training run): with the original 3,000 steps and uniform
 sampling, the network got 58–60% of the unknown group right; with this recipe, 84%. One caveat: the longer training fits the
 training set almost perfectly (99% right), and the pLDDT head became overconfident (see the Database MSA box).</p>
+<div class="maths"><h2>The mathematics</h2>
+<p><b>FAPE.</b> Native frames are built from the coordinates: \(e_1 = (x_{i+1} - x_{i-1})/\lVert\cdot\rVert\) (extrapolated at the
+two ends), \(e_2\) is \(e_1\) turned by 90°, and \(R^\ast_i = [e_1\ e_2]\), \(t^\ast_i = x_i\). Residue \(j\) seen from residue
+\(i\)'s frame is</p>
+\[ x_{ij} = R_i^{\top}(t_j - t_i) \quad\text{(prediction)}, \qquad x^\ast_{ij} = R_i^{\ast\top}(t^\ast_j - t^\ast_i) \quad\text{(native)}, \]
+\[ \mathrm{FAPE} = \frac{1}{L^2}\sum_{i,j} \frac{\min\big(\lVert x_{ij} - x^\ast_{ij}\rVert,\ 4\big)}{4}. \]
+<p>A mirror image cannot match in every frame at once, because a reflection is not a rotation, so FAPE punishes it.</p>
+<p><b>Distogram.</b> The symmetrised pair \(\tfrac12(z_{ij} + z_{ji})\) predicts the distance class of each pair, with 17 edges
+\(1.25, 1.75, \dots, 9.25\), hence 18 classes; the loss is the cross-entropy against the native distance class.</p>
+<p><b>lDDT and pLDDT.</b> For residue \(i\), with native neighbours \(N_i = \{j \ne i : d^\ast_{ij} < 3.01\}\):</p>
+\[ \mathrm{lDDT}_i = \frac{1}{|N_i|} \sum_{j \in N_i} \frac14 \sum_{\theta \in \{0.25,\,0.5,\,1,\,2\}}
+   \big[\, |d_{ij} - d^\ast_{ij}| < \theta \,\big]. \]
+<p>The pLDDT head reads the detached single representation and predicts the class \(\min(\lfloor 10\cdot\mathrm{lDDT}_i\rfloor, 9)\) (10
+classes), by cross-entropy.</p>
+<p><b>PAE.</b> The aligned error \(e_{ij} = \lVert x_{ij} - x^\ast_{ij} \rVert\) is put in 16 classes (edges
+\(0.25, 0.5, \dots, 3.75\), the last one open), predicted from the detached pair representation, by cross-entropy.</p>
+<p><b>Total.</b> With FAPE averaged over the four structure-module layers and, separately, on the last one:</p>
+\[ \mathcal{L} = 0.5\,\overline{\mathrm{FAPE}}_{1..4} + 0.5\,\mathrm{FAPE}_4 + 0.3\,\mathcal{L}_{\text{dist}}
+   + 0.2\,\mathcal{L}_{\text{pLDDT}} + 0.2\,\mathcal{L}_{\text{PAE}}. \]
+<p><b>Optimisation.</b> AdamW (weight decay \(10^{-2}\)), one-cycle learning rate rising from \(8\times10^{-5}\) to \(2\times10^{-3}\) over the first 5%
+of 6,000 steps and then annealing (cosine) to almost zero, gradient norm clipped at 1, 0 to 2 recycles drawn per step. Every 250 steps the validation set is
+scored and the checkpoint with the best (exact-fold rate, lDDT), compared in that order, is kept.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>The loss</b> · <span class="mono">pipeline/af_model.py · fape, lddt, losses</span></p><pre class="code">function fape(trajectory, native):
+    Rn, tn = native_frames(native)
+    for each layer (R, t) in trajectory:
+        xp[i,j] = R[i]^T (t[j] - t[i]);   xt[i,j] = Rn[i]^T (tn[j] - tn[i])
+        loss += mean over i,j of min(|xp - xt|, 4) / 4
+    return loss / number of layers
+
+total = 0.5*fape(all 4 layers) + 0.5*fape(last layer)
+      + 0.3*cross_entropy(distogram, bin(native distances))
+      + 0.2*cross_entropy(pLDDT head, min(floor(10 * lddt(prediction, native)), 9))
+      + 0.2*cross_entropy(PAE head, bin(|xp - xt| of the last layer))</pre>
+<p class="src"><b>The training loop</b> · <span class="mono">pipeline/af_model.py · train</span></p><pre class="code">model = LatticeFold()
+opt = AdamW(lr = 2e-3, weight_decay = 1e-2);  schedule = OneCycle(6000 steps)
+for step in 1 .. 6000:
+    batch = 16 proteins, fold-balanced;  depth = random 1..16
+    out = model(batch, n_recycle = random 0..2)
+    loss = total(out, native);  loss.backward();  clip gradient norm to 1
+    opt.step();  schedule.step()
+    every 250 steps:
+        v = evaluate(model, validation set)
+        if (v.exact, v.lddt) &gt; best: best = (v.exact, v.lddt);  keep a copy of the weights
+load the kept weights</pre>
 <p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
 <nav class="pn"><a href="structure.html">← Structure module</a><a href="your-sequence.html">Your sequence →</a></nav>
 </main></body></html>

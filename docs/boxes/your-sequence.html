@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your sequence · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Your sequence · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Playground</div>
 <h1>Your sequence</h1>
@@ -14,6 +17,28 @@ sequence is in the homology group: its structure was never used in training. A t
 unknown groups are the honest check.</p>
 <p>Non-proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
 truth shows how a structure predictor behaves outside the space it was trained on.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>The playground accepts any \(s \in \{A,B\}^{12}\) and looks it up by its index \(m(s) = \sum_i [s_i = B]\,2^{i-1}\) in a table
+of all 4,096 sequences. Each entry holds the ground-state fold \(X^\ast(s)\), the energy, the gap \(\Delta(s)\), the size of the
+sequence's family and its group:</p>
+\[ g(s) = \begin{cases}
+   0 & \Delta(s) < 0.3 \quad\text{(no stable fold)}\\
+   1,\,2 & s \in \mathcal{K}\ \ \text{(known: trained on, held out)}\\
+   3 & s \text{ in the homology group}\\
+   4 & s \text{ in the unknown group}
+   \end{cases} \]
+<p>which partitions the universe as \(4096 = 2118 + 711 + 80 + 593 + 594\).</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Looking a sequence up</b> · <span class="mono">docs/index.html (playground)</span></p><pre class="code">seq = the 12 letters typed, A -&gt; 0, B -&gt; 1
+m = sum over i of seq[i] &lt;&lt; i
+entry = db.seqs[m]               # fold, gap, energy, family size n, MSA indices, group sp
+group = [&quot;no stable fold&quot;, &quot;known, trained on&quot;, &quot;known, held out&quot;,
+         &quot;homology group&quot;, &quot;unknown group&quot;][entry.sp]</pre>
+<p class="src"><b>Where the groups come from</b> · <span class="mono">pipeline/export_web.py</span></p><pre class="code">code = {train: 1, val: 2, homology: 3, unknown: 4}
+for m in 0 .. 4095:
+    s = sequence with index m
+    db.seqs[m].sp = code[split(s)] if s is a protein else 0</pre>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="losses.html">← Losses</a><a href="database-msa.html">Database MSA →</a></nav>
 </main></body></html>

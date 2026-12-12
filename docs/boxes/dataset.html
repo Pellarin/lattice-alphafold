@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dataset · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Dataset · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Universe</div>
 <h1>Dataset</h1>
@@ -29,6 +32,37 @@ Self-distillation (adding the network's own confident predictions) helps a littl
 58–60% → 63–65% and 68%), but what helps most is training better (84%): sampling folds
 evenly and training twice as long with a higher learning rate and stronger weight decay, which is the recipe the pages now use.
 The numbers are in <a href="../strategies.csv">strategies.csv</a>.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>The proteins are \(\mathcal{P} = \{s : \Delta(s) \ge 0.3\}\), \(|\mathcal{P}| = 1{,}978\), and their folds
+\(\mathcal{F} = \{X^\ast(s) : s \in \mathcal{P}\}\), \(|\mathcal{F}| = 1{,}090\). The split uses sequences only. With a random
+permutation \(\pi\) of \(\mathcal{P}\) (seed 0):</p>
+\[ \mathcal{K} = \{\pi_1,\dots,\pi_{\lfloor 0.4|\mathcal{P}|\rceil}\} \quad\text{(known structures)}. \]
+<p>For every other protein, the known proteins found by its sequence search are \(H(s) = \mathrm{MSA}(s) \cap \mathcal{K}\), and
+the closest of them is the one with the smallest Hamming distance \(d_H\):</p>
+\[ k^\ast(s) = \arg\min_{k \in H(s)} d_H(s, k), \qquad \text{rank by } \big(d_H(s,k^\ast(s)),\ -|H(s)|\big). \]
+<p>The first \(\lfloor 0.3|\mathcal{P}|\rceil\) of that ranking form the homology group, whose homology model is
+\(X^\ast(k^\ast(s))\); the rest is the unknown group. Validation takes whole folds of \(\mathcal{K}\), in random order, until it holds
+at least 10% of \(\mathcal{K}\), so that no validation fold is ever trained on.</p>
+<p>Training samples proteins with fold-balanced weights: every fold is equally likely, then a member of it,</p>
+\[ w(s) \propto \frac{1}{\#\{s' \in \mathcal{K}_{\text{train}} : X^\ast(s') = X^\ast(s)\}}. \]</div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>The 40/30/30 split</b> · <span class="mono">pipeline/af_model.py · _split</span></p><pre class="code">order = random_permutation(proteins, seed = 0)
+known = first 40% of order
+for s not in known:
+    hits = [k in known : k.sequence appears in s.msa]          # the sequence search
+    if hits:
+        best = argmin over hits of hamming(s, k)
+        candidates.add( (hamming(s, best), -len(hits), s, best) )
+sort candidates                      # closest hits first, then most hits
+homology = first 30% of proteins, taken from candidates
+homology model of s = native fold of best
+unknown  = everything else
+val_folds = shuffle(folds of known); add whole folds until they cover &gt;= 10% of known
+split(s) = val if fold(s) in val_folds, train if known, else homology / unknown</pre>
+<p class="src"><b>Fold-balanced sampling</b> · <span class="mono">pipeline/af_model.py · train</span></p><pre class="code">count[f] = number of training proteins with fold f
+w[s] = 1 / count[fold(s)];  w = w / sum(w)
+batch = 16 proteins drawn without replacement with probabilities w</pre>
 <p class="go">See it live: <a href="../universe.html">Step 1 · The universe</a></p>
 <nav class="pn"><a href="exact-folding.html">← Exact folding</a><a href="msa.html">MSA →</a></nav>
 </main></body></html>

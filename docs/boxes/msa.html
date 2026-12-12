@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MSA · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>MSA · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Training</div>
 <h1>MSA</h1>
@@ -10,12 +13,34 @@
 physics with a rule that captures what evolution would keep: a sequence enters the MSA of a protein if <b>its own ground state is
 within 2 energy units of being that protein's fold</b>. These are the toy's homologues: different sequences that are compatible with
 the same structure. Row 1 is always the query.</p>
-<p>Because all sequences have the same length there are no insertions or gaps to align. MSAs have between 10 and 162 rows (median 75);
-the example has 44.</p>
+<p>Because all sequences have the same length there are no insertions or gaps to align. MSAs have between 1 and 81 rows (median 34);
+the example has 18. A protein with one row has no homologue at all, and the network then reads its sequence alone.</p>
 <p>What the network can learn from them is the same signal AlphaFold uses: positions in contact tend to vary together across the
 alignment, and the pattern of allowed substitutions shows which contexts the fold tolerates. During training each batch sees the
 query plus a random subset of the alignment, between 1 and 16 rows in total, so that the network also learns to cope (and to be less
 confident) with shallow alignments.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>The alignment of protein \(s\) collects the sequences that would almost fold into its structure. For another sequence \(s'\), the
+<em>margin</em> is how far the fold of \(s\) lies above the ground state of \(s'\):</p>
+\[ \mu(s' \mid s) = E\big(X^\ast(s) \mid s'\big) - E\big(X^\ast(s') \mid s'\big) \;\ge\; 0, \]
+\[ \mathrm{MSA}(s) = \big[\, s,\ s'_1, s'_2, \dots \big], \qquad \{s'_k\} = \{s' \ne s : \mu(s' \mid s) \le \delta\},\ \ \delta = 2,
+   \ \ \text{sorted by increasing } \mu . \]
+<p>A margin of 0 means \(s'\) has the same fold. Training keeps the first 64 rows. For each batch the network reads the query and
+\(S_b - 1\) other rows drawn at random, with the depth \(S_b\) itself random:</p>
+\[ S_b \sim \mathcal{U}\{1,\dots,16\}, \qquad a \in \{0,1,2\}^{S_b \times L}, \qquad r_s = [\text{row } s \text{ is real}], \]
+<p>where token 2 pads missing rows and the mask \(r\) removes them from every attention and average.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Building the alignments</b> · <span class="mono">pipeline/gen.js</span></p><pre class="code">for each ground-state fold f, each of the 4,096 sequences s&#x27;:
+    EX[s&#x27;][f] = energy of s&#x27; in fold f
+for each protein s with fold f:
+    cand = [ (EX[s&#x27;][f] - Emin[s&#x27;], s&#x27;)  for s&#x27; != s  if EX[s&#x27;][f] - Emin[s&#x27;] &lt;= DELTA ]
+    msa[s] = [s] + sequences of cand sorted by margin</pre>
+<p class="src"><b>Sampling rows for a batch</b> · <span class="mono">pipeline/af_model.py · batch, train</span></p><pre class="code">S_b = random integer in 1..16        # random depth (MSA network only)
+for each protein in the batch:
+    rows = [0] + shuffle(1 .. len(msa)-1)[: S_b - 1]  # query always first
+    tokens[b, :len(rows)] = msa[rows];  mask[b, :len(rows)] = 1
+    other rows: token 2, mask 0</pre>
 <p class="go">See it live: <a href="../inside.html">Step 2 · Inside the network</a></p>
 <nav class="pn"><a href="dataset.html">← Dataset</a><a href="evoformer.html">Evoformer →</a></nav>
 </main></body></html>

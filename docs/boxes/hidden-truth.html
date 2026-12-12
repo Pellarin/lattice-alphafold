@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hidden truth · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Hidden truth · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Playground</div>
 <h1>Hidden truth</h1>
@@ -20,6 +23,31 @@ bar is how many come out in exactly the native fold. Trained on 711 known struct
 held-out known structures, 91% of the homology group and 84% of the unknown group: 87% of all the proteins whose structure is not
 known. In the unknown group, proteins whose fold some training protein shares come out right 93% of the time, those with a fold
 never seen 80%. Mirror images of the right fold are now rare: 2.4% of the unknown group and 2.5% of the homology group.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p><b>RMSD</b> after the best superposition by a rotation (no reflection), with both structures centred:</p>
+\[ \mathrm{RMSD}(x, x^\ast) = \sqrt{\frac{\lVert\tilde x\rVert^2 + \lVert\tilde x^\ast\rVert^2 - 2\sqrt{A^2 + B^2}}{L}}, \qquad
+   A = \sum_i \tilde x_i \cdot \tilde x^\ast_i, \quad B = \sum_i \tilde x_i \times \tilde x^\ast_i . \]
+<p>In 2D the optimal angle is \(\varphi = \operatorname{atan2}(B, A)\), so no singular value decomposition is needed.</p>
+<p><b>Exact fold.</b> The prediction is right when the snapped conformation is the native one,
+\(\operatorname{snap}(x) = X^\ast(s)\). It is a <em>mirror image</em> when \(\operatorname{snap}(x) = \bar X^\ast(s)\), the native
+fold reflected through \(y \to -y\) (a different element of \(\Omega_{12}\)).</p>
+<p><b>lDDT</b> is computed as in the Losses box, from the predicted and native distances.</p>
+<p><b>Rates.</b> For a group \(G\), the right-fold rate is
+\(\frac{1}{|G|}\sum_{s \in G} [\operatorname{snap}(x_s) = X^\ast(s)]\); for example 496 of the 594 proteins of the unknown group,
+84%.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Scoring a prediction</b> · <span class="mono">pipeline/af_model.py · rmsd, evaluate</span></p><pre class="code">function rmsd(a, b):
+    a = a - mean(a);  b = b - mean(b)
+    A = sum_i a_i . b_i;  B = sum_i (a_i.x*b_i.y - a_i.y*b_i.x)
+    return sqrt( max(0, (|a|^2 + |b|^2 - 2*hypot(A, B)) / L) )
+
+for each protein of a group:
+    out = model(query + 16 MSA rows, n_recycle = 3)
+    c = snap(out.x)
+    exact  = (c == native fold)
+    mirror = (c == mirror(native fold))   # reflect y -&gt; -y, look the walk up again
+    record exact, mirror, rmsd(out.x, native), lddt(out.x, native), mean pLDDT</pre>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="prediction.html">← Prediction</a><span></span></nav>
 </main></body></html>

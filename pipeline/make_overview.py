@@ -1,6 +1,7 @@
 # Builds docs/workflow.html (the clickable workflow diagram) and docs/boxes/*.html (one page per box).
 # The diagram itself is docs/workflow.svg; each box page shows its crop of it.
 import html, os, re
+from box_details import MATH, CODE
 
 here = os.path.dirname(os.path.abspath(__file__))
 docs = os.path.join(here, '..', 'docs')
@@ -78,8 +79,8 @@ The numbers are in <a href="../strategies.csv">strategies.csv</a>.</p>
 physics with a rule that captures what evolution would keep: a sequence enters the MSA of a protein if <b>its own ground state is
 within 2 energy units of being that protein's fold</b>. These are the toy's homologues: different sequences that are compatible with
 the same structure. Row 1 is always the query.</p>
-<p>Because all sequences have the same length there are no insertions or gaps to align. MSAs have between 10 and 162 rows (median 75);
-the example has 44.</p>
+<p>Because all sequences have the same length there are no insertions or gaps to align. MSAs have between 1 and 81 rows (median 34);
+the example has 18. A protein with one row has no homologue at all, and the network then reads its sequence alone.</p>
 <p>What the network can learn from them is the same signal AlphaFold uses: positions in contact tend to vary together across the
 alignment, and the pattern of allowed substitutions shows which contexts the fold tolerates. During training each batch sees the
 query plus a random subset of the alignment, between 1 and 16 rows in total, so that the network also learns to cope (and to be less
@@ -200,8 +201,14 @@ main{max-width:880px;margin:0 auto;padding:28px 20px 60px}a{color:var(--link)}
 .fig svg{width:min(100%,340px);height:auto}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.a{color:var(--A)}.b{color:var(--B)}
 li{margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}.go{margin:22px 0;padding:12px 16px;border:1px solid var(--rule);border-radius:8px}
+pre.code{background:light-dark(#f5f6fa,#151a2e);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 18px}
+.src{font-size:14px;color:var(--mute);margin:14px 0 4px}.src b{color:var(--ink)}.katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
 nav.pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px;border-top:1px solid var(--rule);padding-top:14px}
 '''
+
+def code_html(parts):
+    return '\n'.join(f'<p class="src"><b>{html.escape(t)}</b> · <span class="mono">{html.escape(f)}</span></p>'
+                     f'<pre class="code">{html.escape(c.strip(chr(10)))}</pre>' for t, f, c in parts)
 
 def crop(x, y, w, h, href):
     p = 6; X, Y, W, H = x - p, y - p, w + 2 * p, h + 2 * p
@@ -216,13 +223,21 @@ for k, (slug, title, row, x, y, w, h, page, plabel, body) in enumerate(BOXES):
          (f'<a href="{nxt[0]}.html">{nxt[1]} →</a>' if nxt else '<span></span>')
     doc = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>{html.escape(title)} · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{{delimiters:[{{left:'\\\\[',right:'\\\\]',display:true}},{{left:'\\\\(',right:'\\\\)',display:false}}],throwOnError:false}})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · {row}</div>
 <h1>{html.escape(title)}</h1>
 <p class="row">Box {k + 1} of {len(BOXES)}, row “{row}”</p>
 <div class="fig">{crop(x, y, w, h, '../workflow.svg')}</div>
 {body.strip()}
+<div class="maths"><h2>The mathematics</h2>
+{MATH[slug].strip()}</div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+{code_html(CODE[slug])}
 <p class="go">See it live: <a href="../{page}">{plabel}</a></p>
 <nav class="pn">{pn}</nav>
 </main></body></html>

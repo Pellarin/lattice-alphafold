@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prediction · Lattice AlphaFold</title><link rel="stylesheet" href="style.css"></head>
+<title>Prediction · Lattice AlphaFold</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script></head>
 <body><main>
 <div class="crumb"><a href="../workflow.html">Workflow</a> · Playground</div>
 <h1>Prediction</h1>
@@ -19,6 +22,39 @@ each other</em>, which pLDDT cannot.</li>
 (0.23 against 0.60 before the universe was made more chiral, when mirror images inflated the true error). Residue by residue the
 match is loose (correlation 0.21), and pLDDT tracks the true lDDT better (0.54). The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”),
 which is what is compared with the native fold. The example used a 16-row MSA and 3 recycles.</p>
+<div class="maths"><h2>The mathematics</h2>
+<p>The browser runs the same forward pass as PyTorch and reads four things from the last recycle.</p>
+<p><b>Contact probability</b>, from the first distogram class: \(P(d_{ij} < 1.25) = \operatorname{softmax}(\text{dist}_{ij})_0\).</p>
+<p><b>Expected aligned error</b>, with each of the 16 classes at a representative value \(c_k\) (\(0.125\), then the bin centres
+\(0.375, \dots, 3.625\), and \(4\) for the open last class):</p>
+\[ \mathrm{PAE}_{ij} = \sum_{k} p_{ijk}\, c_k . \]
+<p><b>pTM</b>, a single score for the whole fold, the best over reference residues \(i\) of a TM-like average (scale \(d_0 = 1\)):</p>
+\[ \mathrm{pTM} = \max_i \frac1L \sum_j \sum_k \frac{p_{ijk}}{1 + c_k^2}. \]
+<p><b>Snapping.</b> The predicted positions \(x\) are off-lattice. The page finds the lattice conformation closest to them after the
+best rotation and translation, but no reflection. With both centred (\(\tilde x\), \(\tilde X_c\)) and</p>
+\[ A_c = \sum_i \tilde X_{c,i} \cdot \tilde x_i, \qquad B_c = \sum_i \tilde X_{c,i} \times \tilde x_i
+   \;\;(\text{2D cross product } a_x b_y - a_y b_x), \]
+\[ \min_{R \in SO(2),\, t}\ \frac1L \sum_i \lVert R\,X_{c,i} + t - x_i \rVert^2
+   = \frac{\lVert \tilde X_c \rVert^2 + \lVert \tilde x \rVert^2 - 2\sqrt{A_c^2 + B_c^2}}{L}, \]
+<p>and the snapped fold is the \(c\) that minimises it, over all 30,073 conformations.</p></div>
+<h2>In the code</h2>
+<p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
+<p class="src"><b>Forward pass and heads</b> · <span class="mono">pipeline/engine.js · run</span></p><pre class="code">for r in 0 .. n_recycle:
+    m, z = embed(query, msa) (+ recycled m, z, distances for r &gt; 0)
+    for each Evoformer block: m, z = block(m, z)
+    s, trajectory = structure_module(Linear(m[row 1]), z)
+dist    = softmax(Linear((z + z^T) / 2))         # 18 distance classes
+pae     = softmax(Linear(z))                     # 16 aligned-error classes
+plddt   = softmax(MLP(LN(s)))                    # 10 lDDT classes
+pLDDT[i]  = sum_k plddt[i,k] * (k + 0.5) / 10
+PAE[i,j]  = sum_k pae[i,j,k] * c[k]
+contact[i,j] = dist[i,j,0]
+pTM = max over i of mean over j of sum_k pae[i,j,k] / (1 + c[k]^2)</pre>
+<p class="src"><b>Snapping to the lattice</b> · <span class="mono">pipeline/af_model.py · snap</span></p><pre class="code">p = x - mean(x)                                  # centred prediction
+for each conformation c (centred: C):
+    A = sum_i (C_i . p_i);  B = sum_i (C_i x p_i)          # dot and 2D cross products
+    r2[c] = (|C|^2 + |p|^2 - 2*sqrt(A^2 + B^2)) / L        # best rotation, no reflection
+return argmin r2</pre>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="database-msa.html">← Database MSA</a><a href="hidden-truth.html">Hidden truth →</a></nav>
 </main></body></html>
