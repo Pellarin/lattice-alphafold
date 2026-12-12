@@ -36,6 +36,26 @@ melting temperature (for a sequence with no stable fold, the temperature at whic
 population, which is always low). The homologues (blue) sit closer to the query fold than the other proteins (median RMSD 0.93
 against 1.51), and they are a little less stable (median T<sub>m</sub> 0.34 against 0.46). Apart from the one homologue, no other
 sequence of the universe has the query's fold as its ground state. The other proteins form two clouds, around RMSD 0.9 and 1.8. The figure is made by <span class="mono">pipeline/plot_msa_categories.py</span>.</p>
+<h2>Superposing the homologues on the query, as rigid pieces</h2>
+<p><img src="../msa_bayes.png" alt="Each homologue of BBAABABABBAA superposed on the query fold as one to three rigid pieces" style="width:100%;height:auto"></p>
+<p>Each homologue's own ground-state fold is superposed on the query fold with the scoring of a Bayesian structural alignment.
+Residue i of the homologue is paired with residue i of the query (the sequences have the same length and no gaps, so there are
+M = 12 pairs). The noise level σ is integrated out with a Jeffreys prior, which gives the marginal likelihood</p>
+<p style="text-align:center">−log p(D | g, a) = M ln S − ln Γ(M) + M ln π + ln 2,</p>
+<p>where S is the sum of squared deviations. A homologue may move as K = 1, 2 or 3 rigid pieces, contiguous segments of at least 4
+residues, each with its own rotation and translation (no reflection). The split points are summed over with a uniform prior, each
+piece costs the BIC penalty (3/2) ln 2M for its three parameters, and K is the value with the highest evidence. Lattice coordinates
+are exact, so S can be zero; a floor σ<sub>0</sub> = 0.1 lattice units is added (S + 2Mσ<sub>0</sub><sup>2</sup>).</p>
+<p>One homologue has the query's fold (K = 1), 10 are best described as two rigid pieces and 6 as three. Two of them are exactly
+two halves of the query fold joined at another angle: BABBAAABAAAB (residues 1–7 and 8–12, RMSD 1.55 with one piece, 0 with two)
+and BABBBAABAAAB (1–5 and 6–12, 0.50 to 0). In most of the two-piece cases one half lies exactly on the query fold, usually the
+part around residues 6–12, and only the other half is placed differently. So the homologues share large pieces of the query's
+fold, arranged differently, which a single superposition hides.</p>
+<p>Two caveats. The choice depends on the floor σ<sub>0</sub>: with 0.05 or 0.2 the counts barely change, but with 0.3 they become 6,
+9 and 2 for K = 1, 2 and 3. And three pieces of 12 residues can only be 4 + 4 + 4; on a lattice, 4-residue pieces have so few
+possible shapes that they almost always superpose well, so K = 3 may over-fit. Ambiguous restraints (each residue allowed to pair
+with a query residue up to one position away) lowered every RMSD by about a third but chose scattered register shifts, so they are
+not used here. The figure is made by <span class="mono">pipeline/plot_msa_bayes.py</span>.</p>
 <h2>How the random choice is made, and why results do not change</h2>
 <p>The randomness is used only during training (<span class="mono">af_model.py</span>, functions <span class="mono">train</span> and
 <span class="mono">batch</span>):</p>
