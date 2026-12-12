@@ -19,6 +19,23 @@ the example has 18. A protein with one row has no homologue at all, and the netw
 alignment, and the pattern of allowed substitutions shows which contexts the fold tolerates. During training each batch sees the
 query plus a random subset of the alignment, between 1 and 16 rows in total, so that the network also learns to cope (and to be less
 confident) with shallow alignments.</p>
+<h2>What is in an alignment, and what is not</h2>
+<p><img src="../msa_categories.png" alt="The MSA of BBAABABABBAA, and every sequence of the universe by melting temperature and RMSD to the query fold" style="width:100%;height:auto"></p>
+<p>Left: the 18 rows of the example's alignment, the query first, then the 17 homologues sorted by margin. The <b>margin</b> is how
+far above its own ground state a sequence would be if it adopted the query's fold (0 means the query fold is its ground state). The
+<b>RMSD</b> compares the sequence's own ground state with the query's fold, after the best rotation (no reflection). The
+<b>stability</b> is its melting temperature, or “no stable fold” when its gap is below 0.3.</p>
+<p>The alignment is not a list of sequences with the same structure. Only one homologue has the query's fold as its own ground state
+(margin 0, RMSD 0). The other 16 fold into something else, at a median RMSD of 0.93 from the query fold, but could adopt the query
+fold at a cost of less than 2 energy units: they are compatible with it, which is what evolution would keep. Six of the 17 have no
+stable fold at all. The homologues differ from the query at a few positions each, most often at positions 8 (11 of the 17)
+and 9 (9 of the 17), and rarely at positions 1, 10 and 11: which positions may change, and together, is what the network reads
+from the alignment.</p>
+<p>Right: every one of the 4,096 sequences of the universe, placed by the RMSD of its ground state to the query fold and by its
+melting temperature (for a sequence with no stable fold, the temperature at which its ground state falls below half the
+population, which is always low). The homologues (blue) sit closer to the query fold than the other proteins (median RMSD 0.93
+against 1.51), and they are a little less stable (median T<sub>m</sub> 0.34 against 0.46). Apart from the one homologue, no other
+sequence of the universe has the query's fold as its ground state. The other proteins form two clouds, around RMSD 0.9 and 1.8. The figure is made by <span class="mono">pipeline/plot_msa_categories.py</span>.</p>
 <h2>How the random choice is made, and why results do not change</h2>
 <p>The randomness is used only during training (<span class="mono">af_model.py</span>, functions <span class="mono">train</span> and
 <span class="mono">batch</span>):</p>

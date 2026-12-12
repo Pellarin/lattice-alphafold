@@ -10,8 +10,11 @@ function tmelt(f){const w=0.02,nb=2048,n=new Float64Array(nb),sm=new Float64Arra
   const p=T=>{let z=1;for(let q=0;q<ks.length;q++)z+=ks[q]*Math.exp(-ms[q]/T);return 1/z};
   let lo=0.005,hi=10;if(p(lo)<0.5)return 0;if(p(hi)>=0.5)return hi;
   for(let it=0;it<40;it++){const m=Math.sqrt(lo*hi);if(p(m)>=0.5)lo=m;else hi=m}return Math.sqrt(lo*hi)}
-makeFF();const recs=[];
-for(let m=0;m<2**N;m++){const s=Array.from({length:N},(_,i)=>(m>>i)&1),f=fold(s);if(f.gap>=GAP)recs.push({seq:str(s),gap:+f.gap.toFixed(4),tm:+tmelt(f).toFixed(4)})}
+makeFF();const recs=[],all=[];
+for(let m=0;m<2**N;m++){const s=Array.from({length:N},(_,i)=>(m>>i)&1),f=fold(s),tm=+tmelt(f).toFixed(4);
+  if(f.gap>=GAP)recs.push({seq:str(s),gap:+f.gap.toFixed(4),tm});
+  all.push({seq:str(s),gap:+f.gap.toFixed(4),e:+f.e.toFixed(4),tm,xy:coords(f.E,f.c)})}   // every sequence, folding or not
+fs.writeFileSync(out+'/all_sequences.json',JSON.stringify(all));
 fs.writeFileSync(out+'/melting.json',JSON.stringify(recs));
 // the running example's full energy spectrum, for the density of states and p_nat(T) on the Exact folding page
 {const EX='BBAABABABBAA',f=fold([...EX].map(c=>c==='B'?1:0));
