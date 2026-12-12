@@ -172,6 +172,26 @@ each other</em>, which pLDDT cannot.</li>
 (0.23 against 0.60 before the universe was made more chiral, when mirror images inflated the true error). Residue by residue the
 match is loose (correlation 0.21), and pLDDT tracks the true lDDT better (0.54). The predicted coordinates are off-lattice; the page also shows the closest lattice conformation (“snapping”),
 which is what is compared with the native fold. The example used a 16-row MSA and 3 recycles.</p>
+<h2>What recycling changes</h2>
+<p><img src="../recycling.png" alt="Single and pair representations of ABBABAAABABB after each of the four passes" style="width:100%;height:auto"></p>
+<p>At inference the network runs four times on the same input (3 recycles), each pass reading back the previous pass's query row,
+pair representation and predicted distances. The figure follows <span class="mono">ABBABAAABABB</span>, a protein of the unknown
+group whose alignment has only 8 rows, through the four passes. Top row: the single representation s that the structure module
+receives, one row per residue and one column per channel. Second row: the pair representation z, summarised by its first principal
+component, computed over the four passes together so that the panels are comparable; its main pattern is the separation along the
+chain, which the input already contains. Third row: the pair representation read out as contacts by the distogram head.</p>
+<p>The fold is wrong after the first three passes and right only after the fourth, the RMSD to the native falling from 1.70 to
+1.42, 0.79 and 0.18 lattice units. The contact maps show why. From the first pass the network finds both native contacts, 2–11 and
+4–11, but it also predicts a contact between residues 9 and 12 that the native fold does not have (probability 0.98, then 0.97). The
+third pass drops it (0.18), and the structure follows one pass later. The fold the first pass snaps to even has the two right
+contacts: it differs from the native in the shape of the rest of the chain, which the two contacts alone do not fix.</p>
+<p>The representations keep changing while this happens: the pair representation by 26%, 21% and 14% from one pass to the next
+(norm of the change relative to the new value), the single representation by 14%, 7% and 9%. For an easy protein such as the
+running example <span class="mono">BBAABABABBAA</span> the first pass is already right and the changes fall to a few per cent.</p>
+<p>Over the 594 proteins of the unknown group, recycling turns more predictions into the right fold: 78% after one pass, 83% after
+two, 84% after four (mean lDDT 0.965, 0.980, 0.985). Across the unknown and homology groups, 78 proteins are wrong after the first
+pass and right after the fourth, and 16 go the other way. The figure is made by <span class="mono">pipeline/plot_recycling.py</span>,
+which takes any protein's sequence as argument.</p>
 '''),
 ('hidden-truth', 'Hidden truth', 'Playground', 510, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
 <p>Because the universe is solved exactly, the right answer is always known. After predicting, you can reveal the native fold
