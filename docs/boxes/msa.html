@@ -38,7 +38,8 @@ against 1.51), and they are a little less stable (median T<sub>m</sub> 0.34 agai
 sequence of the universe has the query's fold as its ground state. The other proteins form two clouds, around RMSD 0.9 and 1.8. The figure is made by <span class="mono">pipeline/plot_msa_categories.py</span>.</p>
 <h2>Superposing the homologues on the query, as rigid pieces</h2>
 <p><img src="../msa_bayes.png" alt="Each homologue of BBAABABABBAA superposed on the query fold as one to three rigid pieces" style="width:100%;height:auto"></p>
-<p>Each homologue's own ground-state fold is superposed on the query fold with the scoring of a Bayesian structural alignment.
+<p>Each homologue's own ground-state fold is superposed on the query fold with the scoring of a Bayesian structural alignment,
+allowing it to break into rigid pieces (the intact chains are shown in the next figure).
 Residue i of the homologue is paired with residue i of the query (the sequences have the same length and no gaps, so there are
 M = 12 pairs). The noise level σ is integrated out with a Jeffreys prior, which gives the marginal likelihood</p>
 <p style="text-align:center">−log p(D | g, a) = M ln S − ln Γ(M) + M ln π + ln 2,</p>
@@ -56,6 +57,13 @@ fold, arranged differently, which a single superposition hides.</p>
 possible shapes that they almost always superpose well, so K = 3 may over-fit. Ambiguous restraints (each residue allowed to pair
 with a query residue up to one position away) lowered every RMSD by about a third but chose scattered register shifts, so they are
 not used here. The figure is made by <span class="mono">pipeline/plot_msa_bayes.py</span>.</p>
+<h2>The same homologues as intact chains</h2>
+<p><img src="../msa_superposition.png" alt="Each homologue of BBAABABABBAA superposed whole on the query fold" style="width:100%;height:auto"></p>
+<p>For comparison, the intact structures before they are broken into rigid pieces: each homologue's own ground-state fold superposed on the query fold as a single rigid body, residue i on residue i,
+best rotation and translation, no reflection. Only BBAABABBABAA has the query's fold (RMSD 0). Seven are close variants, at RMSD
+0.48 to 0.77: much of the chain follows the query's path, but parts of it are rearranged. The other nine, at RMSD 0.93 to 1.94,
+follow a different path over most of the chain. The figure is made by
+<span class="mono">pipeline/plot_msa_superposition.py</span>.</p>
 <h2>How the random choice is made, and why results do not change</h2>
 <p>The randomness is used only during training (<span class="mono">af_model.py</span>, functions <span class="mono">train</span> and
 <span class="mono">batch</span>):</p>
