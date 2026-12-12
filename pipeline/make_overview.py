@@ -115,6 +115,34 @@ columns of the MSA into the pair (i, j); and the two <b>triangle multiplicative 
 (i, k) and (j, k) so that distances stay consistent. Triangle attention, MSA clustering and templates are left out.</p>
 <p>The image is the pair representation read out as a contact map for the example: predicted contact probability above the diagonal,
 native contacts below. Every native contact is predicted.</p>
+<h2>Why 32 dimensions?</h2>
+<p>Each MSA entry m<sub>si</sub> and each pair entry z<sub>ij</sub> is a vector of 32 numbers. The number is a design choice, not
+a law: it has to be large enough to hold what the trunk must carry, and small enough to train on a laptop CPU and run in a browser.</p>
+<ul>
+<li><b>What a pair entry must hold.</b> z<sub>ij</sub> starts from the two residues' letters and their separation along the chain
+(23 possible offsets, −11 to 11), and must end up encoding what the heads read from it: a distance among 18 classes, an aligned
+error among 16 classes, and, through the triangle updates, enough about the third residues k to keep distances consistent. A
+handful of numbers would not hold all of that at once.</li>
+<li><b>What an MSA entry must hold.</b> m<sub>si</sub> starts from a letter and the query's letter at that position, and must
+collect how the column varies across homologues (its coevolution signal, passed to the pair by the outer product mean) and, in the
+query row, what the structure module needs to place the residue.</li>
+<li><b>Attention heads.</b> The row and column attentions use 4 heads of 8 dimensions each, 4 × 8 = 32, so that each head can
+look for a different kind of partner.</li>
+<li><b>Cost.</b> The pair representation of one protein is 12 × 12 × 32 = 4,608 numbers, and a triangle update costs about
+L<sup>3</sup> × 32 multiplications. The whole network has 218,743 parameters: it trains in about 20 minutes on a CPU and is small
+enough to fold a sequence live in the browser. AlphaFold 2 uses 256 channels for the MSA and 128 for the pair, for proteins of
+hundreds of residues and real chemistry.</li>
+</ul>
+<p><b>How many of the 32 does the trained network use?</b> Over the 594 proteins of the unknown group, after the last recycle, a
+principal component analysis of the representations gives:</p>
+<ul>
+<li>pair representation: 3 directions hold half of the variance, 12 hold 90%, 17 hold 95% and 27 hold 99%;</li>
+<li>query row of the MSA representation: 3, 10, 14 and 22 directions for the same fractions.</li>
+</ul>
+<p>So the network spreads its information over roughly 10 to 25 of the 32 dimensions: 32 is of the right size, with some room to
+spare, but not far more than needed. Variance is only a proxy, since a direction with little variance can still matter to a head,
+and we have not trained the network with other sizes; a sweep over 8, 16, 32 and 64 dimensions would say how much accuracy each
+size buys.</p>
 '''),
 ('structure', 'Structure module', 'Training', 355, R2[0], 135, R2[1], 'inside.html', 'Step 2 · Inside the network', '''
 <p>The structure module turns the representations into coordinates. Every residue carries a 2D <b>frame</b>: a rotation angle θ and a
