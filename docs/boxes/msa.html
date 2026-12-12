@@ -19,6 +19,27 @@ the example has 18. A protein with one row has no homologue at all, and the netw
 alignment, and the pattern of allowed substitutions shows which contexts the fold tolerates. During training each batch sees the
 query plus a random subset of the alignment, between 1 and 16 rows in total, so that the network also learns to cope (and to be less
 confident) with shallow alignments.</p>
+<h2>How the random choice is made, and why results do not change</h2>
+<p>The randomness is used only during training (<span class="mono">af_model.py</span>, functions <span class="mono">train</span> and
+<span class="mono">batch</span>):</p>
+<ol>
+<li>At each of the 6,000 training steps one depth S<sub>b</sub> is drawn for the whole batch of 16 proteins, uniformly between 1
+and 16.</li>
+<li>For each protein the query stays row 1; its other rows (up to 63) are shuffled and the first S<sub>b</sub> − 1 are kept. So both
+the depth and which homologues are seen change from step to step, and from protein to protein.</li>
+<li>A protein with fewer rows than S<sub>b</sub> uses all it has; the missing rows get the padding token 2 and are masked out of
+every attention and average.</li>
+<li>The same random generator also draws the number of recycles (0, 1 or 2) and which proteins go into each batch. It is seeded
+(seed 0, for NumPy and PyTorch), so training again reproduces the same random choices and the same weights.</li>
+</ol>
+<p><b>At inference nothing is random.</b> The evaluation, the playground and every figure read the query plus the first S − 1 rows of
+the alignment, which is sorted by margin, so the closest homologues come first. The network has no dropout, and it always runs 3
+recycles. A given sequence at a given depth therefore always gives the same structure, pLDDT and PAE, and the right-fold rates on
+these pages are single numbers, not averages over random draws. The depth slider of the playground changes the answer because it
+changes how many of the closest homologues are read, not because of a random draw.</p>
+<p>Randomness would show up only if the network were trained again with another seed: the weights, and so the results, would differ a
+little, as the two runs of some strategies in the README show. AlphaFold 2 also samples its alignment at inference, so its repeated
+runs can give different models; here inference was kept deterministic so that the playground and the pages always agree.</p>
 <div class="maths"><h2>The mathematics</h2>
 <p>The alignment of protein \(s\) collects the sequences that would almost fold into its structure. For another sequence \(s'\), the
 <em>margin</em> is how far the fold of \(s\) lies above the ground state of \(s'\):</p>
