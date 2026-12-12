@@ -38,16 +38,6 @@ network's mirror-image errors fell from 11% to 2.4% of the unknown group.</li>
 </ul>
 <p>Everything is generated from a fixed seed, so the same universe is rebuilt every time. For the example sequence the native fold has
 energy −7.30: contacts −5.03, bending −1.24, burial −1.03.</p>
-<h2>How stable the proteins are</h2>
-<p><img src="../melting.png" alt="Histogram of the melting temperatures of all 1,978 proteins" style="width:100%;height:auto"></p>
-<p>The same force field sets how much each protein resists heat. At temperature T every one of the 30,073 conformations is populated
-in proportion to its Boltzmann weight, and the melting temperature T<sub>m</sub> is where the native fold holds half the population
-(see the mathematics of the next box). Over all 1,978 proteins T<sub>m</sub> runs from 0.17 to 1.52 energy units, with a median of
-0.46 and half of the proteins between 0.35 and 0.62; only 3% melt above 1. The distribution has a long tail of very stable
-proteins, mostly those with a large gap to their second-best conformation. The running example melts
-at 0.40, a little below the median. The universe page shows the same histogram live for any dataset you generate, and lets you
-change the force field. The figure is made by <span class="mono">pipeline/melting.js</span> and
-<span class="mono">pipeline/plot_melting.py</span>.</p>
 '''),
 ('exact-folding', 'Exact folding', 'Universe', 381, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
 <p>On a 2D square lattice a chain of 12 residues has exactly <b>30,073 self-avoiding conformations</b>, once the first bond is fixed
@@ -58,6 +48,22 @@ fold (blue) is the single lowest point at −7.30; the second-best conformation 
 <b>energy gap</b>.</p>
 <p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
 as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
+<h2>From the density of states to the melting temperature</h2>
+<p><img src="../exact_folding.png" alt="Density of states of BBAABABABBAA and the population of its native fold against temperature" style="width:100%;height:auto"></p>
+<p>Left: the full density of states of the example, all 30,073 conformations, on a log scale so that the few low-energy ones are
+visible. The native fold is alone at −7.30, the second-best conformation 0.94 above it; only one conformation lies within 1 energy
+unit of the native and 22 within 2, while most of the conformations sit near energy 0 to 3, far from the native.</p>
+<p>Right: at temperature T every conformation is populated in proportion to its Boltzmann weight, so the native fold's share,
+p<sub>nat</sub>(T), is one over the sum of e<sup>−(E − E<sub>native</sub>)/T</sup> over all conformations. At low temperature
+the gap keeps it close to 1; as T rises, the many conformations of the density of states take over. The melting temperature
+T<sub>m</sub> is where p<sub>nat</sub> crosses one half: 0.40 for the example.</p>
+<h2>Melting temperatures of the whole universe</h2>
+<p><img src="../melting.png" alt="Histogram of the melting temperatures of all 1,978 proteins" style="width:100%;height:auto"></p>
+<p>The same calculation for every protein. Over all 1,978 proteins T<sub>m</sub> runs from 0.17 to 1.52 energy units, with a
+median of 0.46 and half of the proteins between 0.35 and 0.62; only 3% melt above 1. The distribution has a long tail of very stable
+proteins, mostly those with a large gap to their second-best conformation. The running example, at 0.40, is a little below the
+median. The universe page shows the same histogram live for any dataset you generate, and lets you change the force field. Both
+figures are made by <span class="mono">pipeline/melting.js</span> and <span class="mono">pipeline/plot_melting.py</span>.</p>
 '''),
 ('dataset', 'Dataset', 'Universe', 522, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
 <p>Of the 4,096 sequences, <b>1,978 are proteins</b> (gap ≥ 0.3). They adopt <b>1,090 different folds</b>: most folds are reached by

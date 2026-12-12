@@ -13,4 +13,7 @@ function tmelt(f){const w=0.02,nb=2048,n=new Float64Array(nb),sm=new Float64Arra
 makeFF();const recs=[];
 for(let m=0;m<2**N;m++){const s=Array.from({length:N},(_,i)=>(m>>i)&1),f=fold(s);if(f.gap>=GAP)recs.push({seq:str(s),gap:+f.gap.toFixed(4),tm:+tmelt(f).toFixed(4)})}
 fs.writeFileSync(out+'/melting.json',JSON.stringify(recs));
+// the running example's full energy spectrum, for the density of states and p_nat(T) on the Exact folding page
+{const EX='BBAABABABBAA',f=fold([...EX].map(c=>c==='B'?1:0));
+ fs.writeFileSync(out+'/example_spectrum.json',JSON.stringify({seq:EX,native:f.c,e:f.e,gap:f.gap,en:Array.from(f.en,v=>+v.toFixed(5))}))}
 const t=recs.map(r=>r.tm).sort((a,b)=>a-b);console.log('proteins',recs.length,'T_m min',t[0],'median',t[t.length>>1],'max',t[t.length-1]);
