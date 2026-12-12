@@ -18,7 +18,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-he
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}
+.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}.steps a.gh{margin-left:auto}
 </style>
 </head>
 <body>
@@ -31,7 +31,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 <header class="strip">
   <h1>A toy protein universe for a lattice AlphaFold</h1>
   <p>Step 1: the hidden physics and the dataset. Sequences are written in a two-letter alphabet, A and B, and fold on a 2D square lattice. A random multi-body force field, which the network will never see, decides each sequence's native fold. It is found exactly by enumerating every conformation, so the fold is reproducible, and only sequences with a unique, well-separated ground state count as proteins.</p>
-<nav class="steps" aria-label="Lattice AlphaFold series"><a href="workflow.html">Overview</a><a href="universe.html" aria-current="page">1 · The universe</a><a href="inside.html">2 · Inside the network</a><a href="index.html">3 · Playground</a></nav>
+<nav class="steps" aria-label="Lattice AlphaFold series"><a href="workflow.html">Overview</a><a href="universe.html" aria-current="page">1 · The universe</a><a href="inside.html">2 · Inside the network</a><a href="index.html">3 · Playground</a><a class="gh" href="https://github.com/Pellarin/lattice-alphafold">Source on GitHub ↗</a></nav>
 </header>
 
 <style>

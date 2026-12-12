@@ -196,7 +196,7 @@ CSS = '''
 --rule:light-dark(#dfe3ee,#262d44);--link:light-dark(#1240e0,#7f9bff);--A:#378ADD;--B:#D98A00}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 main{max-width:880px;margin:0 auto;padding:28px 20px 60px}a{color:var(--link)}
-.crumb{font-size:14px;color:var(--mute)}h1{font-size:32px;margin:6px 0 4px;line-height:1.2}.row{color:var(--mute);margin:0 0 18px}
+.crumb{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 6px}.crumb .gh{margin-left:auto}h1{font-size:32px;margin:6px 0 4px;line-height:1.2}.row{color:var(--mute);margin:0 0 18px}
 .fig{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:6px;margin:0 0 20px;display:flex;justify-content:center}
 .fig svg{width:min(100%,340px);height:auto}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.a{color:var(--A)}.b{color:var(--B)}
@@ -228,7 +228,7 @@ for k, (slug, title, row, x, y, w, h, page, plabel, body) in enumerate(BOXES):
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.maths'),{{delimiters:[{{left:'\\\\[',right:'\\\\]',display:true}},{{left:'\\\\(',right:'\\\\)',display:false}}],throwOnError:false}})"></script></head>
 <body><main>
-<div class="crumb"><a href="../workflow.html">Workflow</a> · {row}</div>
+<div class="crumb"><a href="../workflow.html">Workflow</a> · {row}<a class="gh" href="https://github.com/Pellarin/lattice-alphafold">Source on GitHub ↗</a></div>
 <h1>{html.escape(title)}</h1>
 <p class="row">Box {k + 1} of {len(BOXES)}, row “{row}”</p>
 <div class="fig">{crop(x, y, w, h, '../workflow.svg')}</div>
@@ -254,7 +254,7 @@ page = f'''<!DOCTYPE html>
 <style>.wf{{max-width:900px;margin:0 auto}}.wf svg{{width:100%;height:auto;display:block}}
 .hit{{fill:#000;fill-opacity:0;stroke:none;cursor:pointer;transition:fill-opacity .15s}}.hit:hover{{fill-opacity:.14}}.hit:active{{fill-opacity:.22}}a:focus-visible .hit{{fill-opacity:.14;stroke:#1240e0;stroke-width:3}}a:focus{{outline:none}}</style></head>
 <body><main>
-<div class="crumb">Lattice AlphaFold · <a href="universe.html">1 · The universe</a> · <a href="inside.html">2 · Inside the network</a> · <a href="index.html">3 · Playground</a></div>
+<div class="crumb">Lattice AlphaFold · <a href="universe.html">1 · The universe</a> · <a href="inside.html">2 · Inside the network</a> · <a href="index.html">3 · Playground</a><a class="gh" href="https://github.com/Pellarin/lattice-alphafold">Source on GitHub ↗</a></div>
 <h1>How it fits together</h1>
 <p class="row">Click any box for a page that explains it.</p>
 <div class="wf"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 818" role="img">{inner}{links}</svg></div>

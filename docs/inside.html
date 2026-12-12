@@ -19,7 +19,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .note{font-size:13px;color:var(--mute);line-height:1.4}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}
+.steps{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}.steps a{color:inherit;opacity:.8}.steps a[aria-current]{opacity:1;font-weight:600;text-decoration:none}.steps a.gh{margin-left:auto}
 </style>
 </head>
 <body>
@@ -32,7 +32,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 <header class="strip">
   <h1>Inside a lattice AlphaFold</h1>
   <p>Step 2: a small AlphaFold, trained on the toy protein universe. It reads a multiple sequence alignment, builds an MSA representation and a pair representation in Evoformer blocks, takes a single representation from the first MSA row, and places the residues with a structure module of invariant point attention, recycling its own output. It never sees the hidden force field, and it is trained on only the 711 proteins of known structure, 40% of the universe less a validation set; everything below is measured on proteins it never trained on.</p>
-<nav class="steps" aria-label="Lattice AlphaFold series"><a href="workflow.html">Overview</a><a href="universe.html">1 · The universe</a><a href="inside.html" aria-current="page">2 · Inside the network</a><a href="index.html">3 · Playground</a></nav>
+<nav class="steps" aria-label="Lattice AlphaFold series"><a href="workflow.html">Overview</a><a href="universe.html">1 · The universe</a><a href="inside.html" aria-current="page">2 · Inside the network</a><a href="index.html">3 · Playground</a><a class="gh" href="https://github.com/Pellarin/lattice-alphafold">Source on GitHub ↗</a></nav>
 </header>
 
 <style>

@@ -3,7 +3,7 @@
 --rule:light-dark(#dfe3ee,#262d44);--link:light-dark(#1240e0,#7f9bff);--A:#378ADD;--B:#D98A00}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 main{max-width:880px;margin:0 auto;padding:28px 20px 60px}a{color:var(--link)}
-.crumb{font-size:14px;color:var(--mute)}h1{font-size:32px;margin:6px 0 4px;line-height:1.2}.row{color:var(--mute);margin:0 0 18px}
+.crumb{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 6px}.crumb .gh{margin-left:auto}h1{font-size:32px;margin:6px 0 4px;line-height:1.2}.row{color:var(--mute);margin:0 0 18px}
 .fig{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:6px;margin:0 0 20px;display:flex;justify-content:center}
 .fig svg{width:min(100%,340px);height:auto}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.a{color:var(--A)}.b{color:var(--B)}
