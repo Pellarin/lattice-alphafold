@@ -33,6 +33,37 @@ median of 0.46 and half of the proteins between 0.35 and 0.62; only 3% melt abov
 proteins, mostly those with a large gap to their second-best conformation. The running example, at 0.40, is a little below the
 median. The universe page shows the same histogram live for any dataset you generate, and lets you change the force field. Both
 figures are made by <span class="mono">pipeline/melting.js</span> and <span class="mono">pipeline/plot_melting.py</span>.</p>
+<h2>The sequences that do not fold</h2>
+<p><img src="../nonfolding.png" alt="All sequences by ground-state energy and number of populated conformations, with a disordered sequence, a two-state switch and a fold with a floppy end" style="width:100%;height:auto"></p>
+<p>2,118 of the 4,096 sequences have a gap below 0.3 and do not count as proteins. To see what they look like, the Boltzmann ensemble
+of every sequence is computed at T = 0.3, a temperature at which 86% of the proteins are mostly folded: how many conformations it
+effectively populates (the exponential of the ensemble's entropy), the population of its ground state, the mean RMSD of the
+ensemble to the ground state, and the RMSD of its second-lowest conformation to the ground state.</p>
+<table class="tbl"><tr><th>at T = 0.3, median</th><th>proteins</th><th>no stable fold</th></tr>
+<tr><td>gap</td><td>0.58</td><td>0.13</td></tr>
+<tr><td>ground-state energy</td><td>−12.1</td><td>−10.7</td></tr>
+<tr><td>populated conformations</td><td>2.5</td><td>8.5</td></tr>
+<tr><td>mean RMSD of the ensemble to the ground state</td><td>0.20</td><td>0.64</td></tr></table>
+<p>The two groups overlap widely (top of the figure): the gap of 0.3 is a threshold on a continuum, not a natural boundary. Over all
+sequences, the ground-state energy and the logarithm of the number of populated conformations correlate at 0.70: the weaker the
+best structure, the more conformations compete with it. The sequences that do not fold are of three kinds:</p>
+<ul>
+<li><b>One fold with a floppy end (832).</b> The second-lowest conformation is almost the same structure (RMSD below 0.6), usually a
+chain end turned another way. BBAAABAABAAB has a very deep ground state (−19.0) but a gap of only 0.07; its three lowest
+conformations hold 45%, 35% and 16% of the population around the same core. It is folded with a flexible tail, and misses the
+protein definition only because of the tail.</li>
+<li><b>Two-state switches (424).</b> At most three conformations lie within 0.3 of the ground state, and the second is a different
+structure (RMSD 1.2 or more). ABBBAAAABBAB (gap 0.004) is a hairpin-like U and an extended hook at 38% each, like a metamorphic or
+fold-switching protein. In 56 of the switches the two states are exact mirror images, the same near-degeneracy of chirality that
+causes some prediction failures.</li>
+<li><b>Disordered (6).</b> More than 100 populated conformations, with a mean RMSD to the ground state above 1. ABBBABBBAABA has one
+of the weakest ground states of the universe (−5.6), populates about 450 conformations, the most populated holding only 5%, and
+melts at T<sub>m</sub> = 0.12: nothing holds it together, the lattice counterpart of an intrinsically disordered region. Disorder
+depends on temperature: at T = 0.46, the median melting temperature of the proteins, 337 sequences without a stable fold and 82
+proteins meet the same definition.</li>
+</ul>
+<p>The other 856 lie in between, with a few different low-energy structures and no single dominant pair. The ensembles are computed by
+<span class="mono">pipeline/landscape.js</span> and the figure is drawn by <span class="mono">pipeline/plot_nonfolding.py</span>.</p>
 <div class="maths"><h2>The mathematics</h2>
 <p>Let \(\Omega_L\) be the set of self-avoiding walks of \(L\) sites on \(\mathbb{Z}^2\) with \(x_1 = (0,0)\) and \(x_2 = (1,0)\).
 Fixing the first bond removes the rotations and translations but keeps the mirror images, so \(|\Omega_{12}| = 30{,}073\). A walk is
