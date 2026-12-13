@@ -23,6 +23,75 @@ bar is how many come out in exactly the native fold. Trained on 711 known struct
 held-out known structures, 91% of the homology group and 84% of the unknown group: 87% of all the proteins whose structure is not
 known. In the unknown group, proteins whose fold some training protein shares come out right 93% of the time, those with a fold
 never seen 80%. Mirror images of the right fold are now rare: 2.4% of the unknown group and 2.5% of the homology group.</p>
+<h2>When the prediction fails</h2>
+<p>The network gets 98 of the 594 proteins of the unknown group wrong. Compared with the 496 it gets right, they are a little less
+stable, have shallower alignments and more often a fold never seen in training:</p>
+<table class="tbl"><tr><th></th><th>right (496)</th><th>wrong (98)</th></tr>
+<tr><td>median melting temperature T<sub>m</sub></td><td>0.43</td><td>0.37</td></tr>
+<tr><td>median number of MSA rows</td><td>30</td><td>18</td></tr>
+<tr><td>fold shared with a training protein</td><td>31%</td><td>12%</td></tr></table>
+<p>By quarter of melting temperature, from the least to the most stable proteins, the right-fold rate is 77%, 84%, 84% and 89%:
+stability helps, but the depth of the alignment and whether the fold was seen in training separate right from wrong more clearly.
+Of the 98 failures, 14 are the whole mirror image of the native fold and 4 more are the mirror image over 8 residues or more but
+not the whole chain; 60 match the native exactly over 8 residues or more with the right handedness (near misses); 20 are something
+else. Counting the partial mirrors, chirality errors are about 3% of the unknown group rather than 2.4%. The figures and numbers
+below are made by <span class="mono">pipeline/failure_analysis.py</span>.</p>
+<h3>A near miss: AAAABABABAAB</h3>
+<p><img src="../failure_near_miss.png" alt="AAAABABABAAB: native and predicted folds, lowest conformations, Boltzmann populations" style="width:100%;height:auto"></p>
+<p>A very stable protein: T<sub>m</sub> = 0.71, more than 84% of the proteins, with a gap of 1.23 and 37 MSA rows. The network
+predicts its second-lowest conformation, 1.23 above the native, at every pass and with pLDDT 0.95 everywhere. The two folds have
+the same four contacts and differ only in the direction of the last residue (RMSD 0.35). The predicted fold is the native fold of a
+homologue in its alignment, BABBAAABABBB. Physically that conformation never holds more than 9% of the population, at about
+T<sub>m</sub>.</p>
+<h3>A complete failure: ABABBAABBABB</h3>
+<p><img src="../failure_complete.png" alt="ABABBAABBABB: native and predicted folds, lowest conformations, Boltzmann populations" style="width:100%;height:auto"></p>
+<p>A less stable protein: T<sub>m</sub> = 0.37 (more than 31% of the proteins), gap 0.42, 17 MSA rows. The prediction has another
+shape (RMSD 1.70): it is the 21st-lowest conformation, 2.74 above the native, and never holds more than 0.5% of the population. It
+does not settle over the recycles (the snapped fold changes from pass to pass), and no sequence of the universe has it as its ground
+state. Yet the native's three contacts, 4–11, 5–8 and 8–11, are all predicted with probability 1.00, and the predicted fold has
+exactly the same three: three contacts do not fix the shape.</p>
+<h3>What a rigid-pieces superposition finds</h3>
+<p><img src="../failure_pieces.png" alt="ABABBAABBABB: prediction superposed on the native as one, two or three rigid pieces" style="width:100%;height:auto"></p>
+<p>With the Bayesian superposition of the MSA page (σ integrated out, split points summed over, a BIC penalty per piece), the
+evidence prefers breaking the prediction into pieces by about 10 log units: one piece gives RMSD 1.70 (log evidence −44.4), two
+pieces 0.86 (−34.2), three pieces 0.73 (−33.8). But no piece fits exactly: the three pieces have RMSD 0.44, 1.00 and 0.62. The
+middle one seems to lie on the native hairpin, but its residues sit on the right lattice sites in the wrong order.</p>
+<h3>Most of the chain is the mirror image</h3>
+<p><img src="../failure_mirror.png" alt="ABABBAABBABB: the prediction against the native, without and with reflection" style="width:100%;height:auto"></p>
+<p>The superposition allows rotations, not reflections. The turns tell what is missing:</p>
+<pre class="code">turns at residues 2–11
+native     R L R S L L R L L R
+predicted  S S L S R R L R R L</pre>
+<p>From residue 5 on, every left turn of the native is a right turn of the prediction. With a reflection allowed, residues 3–12 of the
+prediction superpose exactly on the native (RMSD 0.00); only residues 1 and 2 differ (0.41 over the whole chain). A mirror image has
+the same contacts, which is why all three were predicted. This failure was counted as “another fold”, not as a mirror, only because
+of the first two residues.</p>
+<h3>What the failure depends on</h3>
+<ul>
+<li><b>Not the alignment.</b> With 1, 2, 4, 8 or 16 MSA rows the prediction is the same mirror image (RMSD 1.7 to the native, 0.15
+to 0.27 to its mirror), and leaving out any one of the 16 homologues changes nothing. The single-sequence network also leans to the
+mirror (RMSD 1.47, 0.67 to the mirror). The network decides from the query sequence. The alignment itself is mixed: 6 of the 16
+homologues have ground states closer to the mirror than to the native, including the closest one, ABABBAAABABB (margin 0.30).</li>
+<li><b>Not the physics.</b> The exact mirror image of the native lies 2.27 above it, the 14th-lowest conformation: the chiral bending
+term separates them clearly.</li>
+<li><b>Ambiguous training data.</b> Of the 13 training proteins within two letters of this sequence, 8 have folds with the native's
+handedness and 5 with the mirror's, and the 10-residue stretch that is mirrored (residues 3–12) appears in 3 training folds with the
+native handedness and in 6 mirrored. The network has seen this shape more often mirrored, and the nearest sequences do not settle
+it; its sense of handedness seems to come more from memory of similar folds than from the chiral term. This is an interpretation,
+not a proof.</li>
+</ul>
+<h3>What the confidence measures say</h3>
+<table class="tbl"><tr><th></th><th>median, right</th><th>median, wrong</th><th>AUC</th><th>ABABBAABBABB</th></tr>
+<tr><td>pLDDT</td><td>0.946</td><td>0.940</td><td>0.85</td><td>0.941, among the lowest 16%</td></tr>
+<tr><td>mean PAE</td><td>0.255</td><td>0.300</td><td>0.75</td><td>0.237, looks good</td></tr>
+<tr><td>pTM</td><td>0.955</td><td>0.947</td><td>0.71</td><td>0.966, among the highest 4%</td></tr></table>
+<p>The AUC is the probability that a right prediction scores better than a wrong one, over the unknown group. The medians are
+close, but pLDDT ranks right above wrong 85% of the time, so it is a useful warning; PAE and pTM less so. For this protein pLDDT is
+low while pTM is among the highest of the group, as expected for a mirror image: the prediction is internally consistent, so the
+aligned errors that pTM and PAE measure look small.</p>
+<p>Three ways to go further: let the Bayesian superposition also try a reflection and compare the two by evidence, which would detect
+partial mirrors directly; add a chirality head trained on the turn directions (tried in the first universe: it cut mirror errors
+but cost accuracy); and flag a low pLDDT together with a high pTM as a possible mirror image.</p>
 <div class="maths"><h2>The mathematics</h2>
 <p><b>RMSD</b> after the best superposition by a rotation (no reflection), with both structures centred:</p>
 \[ \mathrm{RMSD}(x, x^\ast) = \sqrt{\frac{\lVert\tilde x\rVert^2 + \lVert\tilde x^\ast\rVert^2 - 2\sqrt{A^2 + B^2}}{L}}, \qquad
