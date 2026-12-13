@@ -32,7 +32,7 @@ vs, vz = np.abs(SS).max(), np.abs(pc).max()
 heads = [f'{SEQ}, unknown group. Single representation s (12 residues × 48 channels)' if p['split'] == 'unknown' else f'{SEQ}. Single representation s (12 residues × 48 channels)', f'Pair representation z, first principal component ({100 * var1:.0f}% of its variance)',
          'Pair read out as contacts: distogram P(d < 1.25), native contacts outlined, chain neighbours grey']
 data = [(SS, 'RdBu_r', TwoSlopeNorm(0, -vs, vs), 'value'), (pc, 'PuOr_r', TwoSlopeNorm(0, -vz, vz), 'PC 1'), (PCm, gcm, None, 'P(contact)')]
-fig = plt.figure(figsize=(7.2, 8.6)); sf = fig.subfigures(4, 1, height_ratios=[1.0, 1.15, 1.15, 1.1], hspace=0.02)
+fig = plt.figure(figsize=(7.2, 10.4)); sf = fig.subfigures(5, 1, height_ratios=[1.0, 1.15, 1.15, 1.3, 1.1], hspace=0.02)
 for row in range(3):
     f = sf[row]; f.suptitle(heads[row], x=0.06, y=0.99, ha='left', va='top', fontsize=9, fontweight='bold')
     bot, top = (0.2, 0.78) if row == 0 else (0.12, 0.86)
@@ -47,7 +47,25 @@ for row in range(3):
                 for u, v in [(i, j), (j, i)]: a.add_patch(plt.Rectangle((v - 0.5, u - 0.5), 1, 1, fill=False, ec='#D98A00', lw=1.4))
     axs[0].set_ylabel('residue' if row == 0 else 'residue i'); axs[0].set_xlabel('channel' if row == 0 else 'residue j')
     cb = f.colorbar(im, cax=f.add_axes([0.91, bot, 0.015, top - bot])); cb.set_label(lab); cb.ax.tick_params(labelsize=7)
-d, e = sf[3].subplots(1, 2, gridspec_kw=dict(wspace=0.45, left=0.08, right=0.96, bottom=0.22, top=0.84)); k = np.arange(2, 5)
+# predicted structure after each pass (network output and its snapped lattice fold), superposed on the native fold
+def sup(a, b):                                       # best rotation + translation of a onto b, no reflection
+    A0, B0 = a - a.mean(0), b - b.mean(0); t = np.arctan2((A0[:, 0] * B0[:, 1] - A0[:, 1] * B0[:, 0]).sum(), (A0 * B0).sum())
+    Rm = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]); return A0 @ Rm.T + b.mean(0)
+f4 = sf[3]; f4.suptitle('Predicted structure after each pass, superposed on the native fold (grey)',
+                        x=0.06, y=0.99, ha='left', va='top', fontsize=9, fontweight='bold')
+axs = f4.subplots(1, 4, gridspec_kw=dict(wspace=0.04, left=0.06, right=0.94, bottom=0.1, top=0.78))
+f4.text(0.06, 0.02, 'red: lattice fold the prediction snaps to · dotted blue: network output · rings: residue 1 · RMSD of the network output', fontsize=7.5, color='#5b6070')
+cen = xnat.mean(0); hh = np.ptp(xnat, 0).max() / 2 + 0.9
+for r_, a_ in enumerate(axs):
+    snapped = A.confs[A.snap(X[r_])[0]].astype(float); ys_ = sup(snapped, xnat); yr_ = sup(X[r_], xnat)
+    a_.plot(xnat[:, 0], xnat[:, 1], '-', color='#c9ccd6', lw=6, solid_capstyle='round')
+    a_.plot(ys_[:, 0], ys_[:, 1], '-', color='#E24B4A', lw=1.5)
+    a_.scatter(ys_[:, 0], ys_[:, 1], s=12, color=['#3b3f6b' if ch == 'B' else 'white' for ch in SEQ], edgecolors='#E24B4A', lw=0.8, zorder=3)
+    a_.plot(yr_[:, 0], yr_[:, 1], ':', color='#1240e0', lw=1.0)
+    a_.scatter(*xnat[0], s=45, facecolors='none', edgecolors='#7a7f90', lw=0.8, zorder=4); a_.scatter(*ys_[0], s=45, facecolors='none', edgecolors='#E24B4A', lw=0.8, zorder=4)
+    a_.set_aspect('equal'); a_.axis('off'); a_.set_xlim(cen[0] - hh, cen[0] + hh); a_.set_ylim(cen[1] - hh, cen[1] + hh)
+    a_.set_title(f"pass {r_ + 1}: RMSD {rmsds[r_]:.2f}\n{'right fold' if exact[r_] else 'wrong fold'}", fontsize=8, color='#1D9E75' if exact[r_] else '#E24B4A')
+d, e = sf[4].subplots(1, 2, gridspec_kw=dict(wspace=0.45, left=0.08, right=0.96, bottom=0.22, top=0.84)); k = np.arange(2, 5)
 ys, yz = 100 * rel(SS), 100 * rel(Z)
 d.plot(k, ys, 'o-', color='#1240e0'); d.plot(k, yz, 's-', color='#8a4fbf')
 d.text(2.1, yz[0] + 1.2, 'pair z', color='#8a4fbf', va='bottom', fontsize=8); d.text(3.0, ys[1] - 2.5, 'single s', color='#1240e0', ha='center', va='top', fontsize=8)

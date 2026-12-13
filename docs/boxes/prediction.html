@@ -29,7 +29,8 @@ pair representation and predicted distances. The figure follows <span class="mon
 group whose alignment has only 8 rows, through the four passes. Top row: the single representation s that the structure module
 receives, one row per residue and one column per channel. Second row: the pair representation z, summarised by its first principal
 component, computed over the four passes together so that the panels are comparable; its main pattern is the separation along the
-chain, which the input already contains. Third row: the pair representation read out as contacts by the distogram head.</p>
+chain, which the input already contains. Third row: the pair representation read out as contacts by the distogram head. Fourth row: the predicted structure after each pass, superposed on the native fold: the network output
+(dotted) and the lattice fold it snaps to (red).</p>
 <p>The fold is wrong after the first three passes and right only after the fourth, the RMSD to the native falling from 1.70 to
 1.42, 0.79 and 0.18 lattice units. The contact maps show why. From the first pass the network finds both native contacts, 2–11 and
 4–11, but it also predicts a contact between residues 9 and 12 that the native fold does not have (probability 0.98, then 0.97). The
