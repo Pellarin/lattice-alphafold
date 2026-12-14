@@ -272,7 +272,7 @@ layers share their weights, and the rotation is detached between layers (as in A
 CODE['structure'] = [
 ('Four layers with shared weights', 'pipeline/af_model.py · StructureModule.forward', '''
 s = Linear(LN(s));  z = LN(z)
-R[i] = identity;  t[i] = (0, 0)  for every residue          # "black hole" start
+R[i] = identity;  t[i] = (0, 0)  for every residue          # "big bang" start
 repeat 4 times:
     s = LN(s + IPA(s, z, R, t))
     s = LN(s + Transition(s))

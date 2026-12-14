@@ -10,7 +10,7 @@
 <p class="row">Box 7 of 12, row “Training”</p>
 <div class="fig"><svg viewBox="349 352 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
 <p>The structure module turns the representations into coordinates. Every residue carries a 2D <b>frame</b>: a rotation angle θ and a
-position (x, y). All frames start at the origin (the “black hole” start) and are moved by 4 layers with shared weights.</p>
+position (x, y). All frames start at the origin (a “big bang” start: every residue at one point, spreading out layer by layer) and are moved by 4 layers with shared weights.</p>
 <p>In each layer, <b>invariant point attention</b> lets every residue attend to every other using three signals: the single
 representation (taken from MSA row 1), the pair representation, and the distance between points that each residue places in its own
 local frame. Because the geometric part is computed in local frames, the result does not change if the whole molecule is rotated or
@@ -46,7 +46,7 @@ layers share their weights, and the rotation is detached between layers (as in A
 <h2>In the code</h2>
 <p>Pseudo-code that follows the real code step by step, with names simplified; the file and function are given for each part.</p>
 <p class="src"><b>Four layers with shared weights</b> · <span class="mono">pipeline/af_model.py · StructureModule.forward</span></p><pre class="code">s = Linear(LN(s));  z = LN(z)
-R[i] = identity;  t[i] = (0, 0)  for every residue          # &quot;black hole&quot; start
+R[i] = identity;  t[i] = (0, 0)  for every residue          # &quot;big bang&quot; start
 repeat 4 times:
     s = LN(s + IPA(s, z, R, t))
     s = LN(s + Transition(s))

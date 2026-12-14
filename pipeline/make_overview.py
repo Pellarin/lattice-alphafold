@@ -243,7 +243,7 @@ size buys.</p>
 '''),
 ('structure', 'Structure module', 'Training', 355, R2[0], 135, R2[1], 'inside.html', 'Step 2 · Inside the network', '''
 <p>The structure module turns the representations into coordinates. Every residue carries a 2D <b>frame</b>: a rotation angle θ and a
-position (x, y). All frames start at the origin (the “black hole” start) and are moved by 4 layers with shared weights.</p>
+position (x, y). All frames start at the origin (a “big bang” start: every residue at one point, spreading out layer by layer) and are moved by 4 layers with shared weights.</p>
 <p>In each layer, <b>invariant point attention</b> lets every residue attend to every other using three signals: the single
 representation (taken from MSA row 1), the pair representation, and the distance between points that each residue places in its own
 local frame. Because the geometric part is computed in local frames, the result does not change if the whole molecule is rotated or
