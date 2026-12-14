@@ -98,9 +98,8 @@ proteins meet the same definition.</li>
 '''),
 ('dataset', 'Dataset', 'Universe', 522, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
 <h2>Only folding proteins have a structure to learn from</h2>
-<p>Every one of the 4,096 sequences of this universe is a protein. Some of them fold: at the temperature of the experiment they
-spend most of their time in one conformation. The others do not. This page calls them <b>folding</b> and <b>non-folding
-proteins</b>.</p>
+<p>Every one of the 4,096 sequences of this universe is a protein. Some are <b>folding proteins</b>: at the temperature of the
+experiment they spend most of their time in one conformation. The others are <b>non-folding proteins</b>.</p>
 <p>A structure prediction network learns from experimentally determined structures, and an experiment (crystallography, cryo-EM,
 NMR) can determine a structure only if the protein spends most of its time in one well-defined conformation. Non-folding proteins,
 like intrinsically disordered regions, never settle into one conformation and give no single structure to deposit. So the database
