@@ -27,13 +27,15 @@ and that network running in your browser. Everything runs client-side; no server
 
 ## The toy universe
 
-- **Proteins** are chains of 12 residues on a 2D square lattice, each residue A or B (4,096 possible sequences).
+- **Proteins** are chains of 12 residues on a 2D square lattice, each residue A or B (4,096 possible sequences, all of them proteins).
 - **Hidden physics.** A random multi-body force field, which the network never sees, decides how each sequence folds. It has three terms:
   - contacts, which depend on each residue's local sequence context;
   - bending, which depends on context and is chiral (strength 0.8, see *A more chiral universe* below);
   - burial.
 - **Exact folding.** All 30,073 self-avoiding conformations are enumerated, so every sequence has an exact ground state.
-  A sequence counts as a *protein* when its ground state is separated from the next-best conformation by at least 0.3 energy units.
+  A protein is *folding* when its ground state is separated from the next-best conformation by at least 0.3 energy units, which
+  amounts to an experimental temperature of about 0.3; the others are *non-folding*. Only folding proteins have a structure to
+  determine, so only they enter the dataset, and below "protein" means a folding protein.
   This holds for 1,978 sequences, in 1,090 folds.
 - **MSAs.** A sequence's MSA holds the sequences whose own ground state lies within 2 energy units of the protein's fold.
   These are the toy's homologues: different sequences compatible with the same structure.
@@ -46,7 +48,7 @@ separates them and changes the universe as a whole:
 
 | | Bending 0.4 (before) | Bending 0.8 (now) |
 |---|---|---|
-| Proteins / folds | 1,604 / 755 | 1,978 / 1,090 |
+| Folding proteins / folds | 1,604 / 755 | 1,978 / 1,090 |
 | Mirror image above the native fold (median energy) | 1.25 | 3.20 |
 | Proteins whose mirror image is the second-lowest conformation | 19% | 6% |
 | Known structures trained on | 577 | 711 |

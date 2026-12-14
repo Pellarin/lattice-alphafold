@@ -64,7 +64,7 @@ for k, ax in enumerate(axs.flat):
         ax.scatter(seg[:, 0], seg[:, 1], s=10, color=['#3b3f6b' if ch == 'B' else 'white' for ch in s[b[q]:b[q + 1]]], edgecolors=c, lw=0.8, zorder=3)
     ax.scatter(mv[0, 0], mv[0, 1], s=55, facecolors='none', edgecolors=SEGC[0], lw=1.1, zorder=3)
     lab = 'query' if k == 0 else (f'K = {Kb}: RMSD {r1:.2f} → {rb:.2f}' if Kb > 1 else f'K = 1: RMSD {r1:.2f}')
-    stab = 'no stable fold' if gap < GAP else f'Tm {tm:.2f}'
+    stab = 'non-folding' if gap < GAP else f'Tm {tm:.2f}'
     ax.set_title(f'{s}\n{lab}\n' + (stab if k == 0 else f'μ {mu:.2f} · {stab}'), fontsize=6.5, pad=2,
                  color='#14141a' if k == 0 else ('#9aa0b0' if gap < GAP else '#14141a'))
     allp = np.vstack([xq, mv]); c0 = allp.mean(0); h = max(np.ptp(allp, 0)) / 2 + 0.8

@@ -35,7 +35,7 @@ for tag, fname in [('msa', 'msa_pae'), ('single', 'single_pae')]:
                              'pae0': o['pae'][0].softmax(-1)[0].tolist(), 'pc': o['dist'][0].softmax(-1)[..., 0].tolist()})
         json.dump(refs, open(out + '/refs.json', 'w'))
 json.dump(summary, open(out + '/summary.json', 'w'))
-# sequence database with the training split of each sequence (0 not a protein, 1 train, 2 val, 3 test)
+# sequence database with the training split of each sequence (0 non-folding protein, 1 train, 2 val, 3 homology, 4 unknown)
 db = json.load(open(A.W + '/db_N12.json')); code = {'train': 1, 'val': 2, 'homology': 3, 'unknown': 4}
 spl = {p['seq']: code[p['split']] for p in A.P}
 for mi, d in enumerate(db['seqs']):

@@ -18,8 +18,8 @@ xq = ALL[Q]['xy']; inmsa = set(msa)
 for r in ALL.values():
     r['rmsd'] = rmsd(r['xy'], xq)
     r['cat'] = 'query' if r['seq'] == Q else 'homologue' if r['seq'] in inmsa else 'protein' if r['gap'] >= GAP else 'nofold'
-cats = {'homologue': ('homologues in the MSA', '#1240e0'), 'protein': ('other proteins (not homologues)', '#1D9E75'),
-        'nofold': ('no stable fold (gap < 0.3)', '#b0b4c0')}
+cats = {'homologue': ('homologues in the MSA', '#1240e0'), 'protein': ('other folding proteins (not homologues)', '#1D9E75'),
+        'nofold': ('non-folding proteins (gap < 0.3)', '#b0b4c0')}
 for c, (lab, _) in cats.items():
     rr = [r for r in ALL.values() if r['cat'] == c]
     print(f"{lab}: {len(rr)}, same fold {sum(r['rmsd'] < 1e-6 for r in rr)}, median RMSD {np.median([r['rmsd'] for r in rr]):.2f}, "
@@ -38,7 +38,7 @@ for k, s in enumerate(msa):
         a.text(i + 0.47, n - 1 - k + 0.45, ch, ha='center', va='center', fontsize=6.5, color='white' if ch == 'B' else '#3b3f6b',
                fontweight='bold' if (k > 0 and not same) else 'normal')
         if k > 0 and not same: a.add_patch(plt.Rectangle((i, n - 1 - k), 0.94, 0.9, fill=False, ec='#E24B4A', lw=1.1))
-    r = ALL[s]; fold_txt = 'no stable fold' if r['gap'] < GAP else f"Tm {r['tm']:.2f}"
+    r = ALL[s]; fold_txt = 'non-folding' if r['gap'] < GAP else f"Tm {r['tm']:.2f}"
     a.text(13.9, n - 1 - k + 0.45, f"{marg[k]:.2f}", va='center', ha='right', fontsize=7)
     a.text(16.6, n - 1 - k + 0.45, f"{r['rmsd']:.2f}", va='center', ha='right', fontsize=7)
     a.text(17.4, n - 1 - k + 0.45, fold_txt, va='center', fontsize=7, color='#8a8fa0' if r['gap'] < GAP else '#14141a')
@@ -53,7 +53,7 @@ for c in ['nofold', 'protein', 'homologue']:
               alpha=0.9 if c == 'homologue' else 0.35, lw=0, label=f'{lab}: {len(rr)}', zorder=3 if c == 'homologue' else 1)
 b.scatter([0], [ALL[Q]['tm']], marker='*', s=90, color='#D98A00', edgecolors='k', lw=0.5, zorder=4, label=f'query (Tm {ALL[Q]["tm"]:.2f})')
 b.set_xlabel('RMSD of its ground state to the query fold'); b.set_ylabel('melting temperature $T_m$')
-b.set_title('All 4,096 sequences of the universe,\nby stability and by fold', loc='left', fontsize=9); b.set_xlim(-0.08, None); b.set_ylim(0, None)
+b.set_title('All 4,096 proteins of the universe,\nby stability and by fold', loc='left', fontsize=9); b.set_xlim(-0.08, None); b.set_ylim(0, None)
 lg = b.legend(fontsize=7, frameon=False, loc='upper left', bbox_to_anchor=(-0.25, -0.2), markerscale=1.0, handletextpad=0.3, ncol=1)
 for h in lg.legend_handles[:3]: h.set_sizes([16]); h.set_alpha(0.9)
 fig.savefig(os.path.join(here, '..', 'docs', 'msa_categories.png'), dpi=200)

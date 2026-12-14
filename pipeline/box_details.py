@@ -94,7 +94,7 @@ Fixing the first bond removes the rotations and translations but keeps the mirro
 stored as its \(L-2\) turns, \(t \in \{\text{S},\text{L},\text{R}\}^{L-2}\). For every sequence:</p>
 \[ X^\ast(s) = \arg\min_{X \in \Omega_L} E(X \mid s), \qquad
    \Delta(s) = \min_{X \ne X^\ast} E(X \mid s) - E(X^\ast \mid s), \]
-\[ s \text{ is a protein} \iff \Delta(s) \ge 0.3. \]
+\[ s \text{ is a folding protein} \iff \Delta(s) \ge 0.3. \]
 <p>At temperature \(T\) (energy units, \(k_B = 1\)) the conformations are Boltzmann distributed, and the native population and the
 melting temperature are</p>
 \[ p_{\mathrm{nat}}(T) = \frac{e^{-E^\ast/T}}{\sum_{X \in \Omega_L} e^{-E(X \mid s)/T}}
@@ -354,7 +354,7 @@ MATH['your-sequence'] = r'''
 of all 4,096 sequences. Each entry holds the ground-state fold \(X^\ast(s)\), the energy, the gap \(\Delta(s)\), the size of the
 sequence's family and its group:</p>
 \[ g(s) = \begin{cases}
-   0 & \Delta(s) < 0.3 \quad\text{(no stable fold)}\\
+   0 & \Delta(s) < 0.3 \quad\text{(non-folding protein)}\\
    1,\,2 & s \in \mathcal{K}\ \ \text{(known: trained on, held out)}\\
    3 & s \text{ in the homology group}\\
    4 & s \text{ in the unknown group}
@@ -366,14 +366,14 @@ CODE['your-sequence'] = [
 seq = the 12 letters typed, A -> 0, B -> 1
 m = sum over i of seq[i] << i
 entry = db.seqs[m]               # fold, gap, energy, family size n, MSA indices, group sp
-group = ["no stable fold", "known, trained on", "known, held out",
+group = ["non-folding", "known, trained on", "known, held out",
          "homology group", "unknown group"][entry.sp]
 '''),
 ('Where the groups come from', 'pipeline/export_web.py', '''
 code = {train: 1, val: 2, homology: 3, unknown: 4}
 for m in 0 .. 4095:
     s = sequence with index m
-    db.seqs[m].sp = code[split(s)] if s is a protein else 0
+    db.seqs[m].sp = code[split(s)] if s is a folding protein else 0
 '''),
 ]
 

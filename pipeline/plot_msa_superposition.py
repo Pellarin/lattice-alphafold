@@ -28,11 +28,11 @@ for k, ax in enumerate(axs.flat):
     ax.scatter(mv[:, 0], mv[:, 1], s=10, color=['#3b3f6b' if c == 'B' else 'white' for c in s], edgecolors=col, lw=0.8, zorder=3)
     ax.scatter(mv[0, 0], mv[0, 1], s=55, facecolors='none', edgecolors=col, lw=1.1, zorder=3)
     lab = 'query' if k == 0 else f'μ {marg[k]:.2f} · RMSD {rm:.2f}'
-    ax.set_title(f'{s}\n{lab}\n' + ('no stable fold' if r['gap'] < GAP else f"Tm {r['tm']:.2f}"), fontsize=6.5, color=col if k else '#14141a', pad=2)
+    ax.set_title(f'{s}\n{lab}\n' + ('non-folding' if r['gap'] < GAP else f"Tm {r['tm']:.2f}"), fontsize=6.5, color=col if k else '#14141a', pad=2)
     allp = np.vstack([xq, mv]); c = allp.mean(0); h = max(np.ptp(allp, 0)) / 2 + 0.8
     ax.set_xlim(c[0] - h, c[0] + h); ax.set_ylim(c[1] - h, c[1] + h)
 fig.suptitle(f'MSA of {Q}: each sequence\'s own ground-state fold, superposed on the query fold (thick grey line)\n'
-             'blue: protein · grey: no stable fold · ring: residue 1 · filled bead: B · μ: margin', fontsize=8, x=0.01, ha='left', y=0.998)
+             'blue: folding protein · grey: non-folding protein · ring: residue 1 · filled bead: B · μ: margin', fontsize=8, x=0.01, ha='left', y=0.998)
 fig.subplots_adjust(left=0.01, right=0.99, top=0.87, bottom=0.01, wspace=0.08, hspace=0.55)
 fig.savefig(os.path.join(here, '..', 'docs', 'msa_superposition.png'), dpi=200)
 print('RMSD', [round(superpose(ALL[s]['xy'], xq)[1], 2) for s in msa])

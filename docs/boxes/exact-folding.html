@@ -16,7 +16,7 @@ All of them are enumerated, and every sequence is scored in every conformation.<
 fold (blue) is the single lowest point at −7.30; the second-best conformation (orange) lies 0.94 above it. That difference is the
 <b>energy gap</b>.</p>
 <p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
-as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
+as for a real protein with a well-defined native structure. Proteins with a smaller gap are non-folding: they have no stable fold.</p>
 <h2>From the density of states to the melting temperature</h2>
 <p><img src="../exact_folding.png" alt="Density of states of BBAABABABBAA and the population of its native fold against temperature" style="width:100%;height:auto"></p>
 <p>Left: the full density of states of the example, all 30,073 conformations, on a log scale so that the few low-energy ones are
@@ -33,20 +33,20 @@ median of 0.46 and half of the proteins between 0.35 and 0.62; only 3% melt abov
 proteins, mostly those with a large gap to their second-best conformation. The running example, at 0.40, is a little below the
 median. The universe page shows the same histogram live for any dataset you generate, and lets you change the force field. Both
 figures are made by <span class="mono">pipeline/melting.js</span> and <span class="mono">pipeline/plot_melting.py</span>.</p>
-<h2>The sequences that do not fold</h2>
+<h2>The non-folding proteins</h2>
 <p><img src="../nonfolding.png" alt="All sequences by ground-state energy and number of populated conformations, with a disordered sequence, a two-state switch and a fold with a floppy end" style="width:100%;height:auto"></p>
-<p>2,118 of the 4,096 sequences have a gap below 0.3 and do not count as proteins. To see what they look like, the Boltzmann ensemble
+<p>2,118 of the 4,096 proteins have a gap below 0.3: they are non-folding. To see what they look like, the Boltzmann ensemble
 of every sequence is computed at T = 0.3, a temperature at which 86% of the proteins are mostly folded: how many conformations it
 effectively populates (the exponential of the ensemble's entropy), the population of its ground state, the mean RMSD of the
 ensemble to the ground state, and the RMSD of its second-lowest conformation to the ground state.</p>
-<table class="tbl"><tr><th>at T = 0.3, median</th><th>proteins</th><th>no stable fold</th></tr>
+<table class="tbl"><tr><th>at T = 0.3, median</th><th>folding proteins</th><th>non-folding proteins</th></tr>
 <tr><td>gap</td><td>0.58</td><td>0.13</td></tr>
 <tr><td>ground-state energy</td><td>−12.1</td><td>−10.7</td></tr>
 <tr><td>populated conformations</td><td>2.5</td><td>8.5</td></tr>
 <tr><td>mean RMSD of the ensemble to the ground state</td><td>0.20</td><td>0.64</td></tr></table>
 <p>The two groups overlap widely (top of the figure): the gap of 0.3 is a threshold on a continuum, not a natural boundary. Over all
 sequences, the ground-state energy and the logarithm of the number of populated conformations correlate at 0.70: the weaker the
-best structure, the more conformations compete with it. The sequences that do not fold are of three kinds:</p>
+best structure, the more conformations compete with it. The non-folding proteins are of three kinds:</p>
 <ul>
 <li><b>One fold with a floppy end (832).</b> The second-lowest conformation is almost the same structure (RMSD below 0.6), usually a
 chain end turned another way. BBAAABAABAAB has a very deep ground state (−19.0) but a gap of only 0.07; its three lowest
@@ -59,7 +59,7 @@ causes some prediction failures.</li>
 <li><b>Disordered (6).</b> More than 100 populated conformations, with a mean RMSD to the ground state above 1. ABBBABBBAABA has one
 of the weakest ground states of the universe (−5.6), populates about 450 conformations, the most populated holding only 5%, and
 melts at T<sub>m</sub> = 0.12: nothing holds it together, the lattice counterpart of an intrinsically disordered region. Disorder
-depends on temperature: at T = 0.46, the median melting temperature of the proteins, 337 sequences without a stable fold and 82
+depends on temperature: at T = 0.46, the median melting temperature of the folding proteins, 337 non-folding and 82 folding
 proteins meet the same definition.</li>
 </ul>
 <p>The other 856 lie in between, with a few different low-energy structures and no single dominant pair. The ensembles are computed by
@@ -70,7 +70,7 @@ Fixing the first bond removes the rotations and translations but keeps the mirro
 stored as its \(L-2\) turns, \(t \in \{\text{S},\text{L},\text{R}\}^{L-2}\). For every sequence:</p>
 \[ X^\ast(s) = \arg\min_{X \in \Omega_L} E(X \mid s), \qquad
    \Delta(s) = \min_{X \ne X^\ast} E(X \mid s) - E(X^\ast \mid s), \]
-\[ s \text{ is a protein} \iff \Delta(s) \ge 0.3. \]
+\[ s \text{ is a folding protein} \iff \Delta(s) \ge 0.3. \]
 <p>At temperature \(T\) (energy units, \(k_B = 1\)) the conformations are Boltzmann distributed, and the native population and the
 melting temperature are</p>
 \[ p_{\mathrm{nat}}(T) = \frac{e^{-E^\ast/T}}{\sum_{X \in \Omega_L} e^{-E(X \mid s)/T}}

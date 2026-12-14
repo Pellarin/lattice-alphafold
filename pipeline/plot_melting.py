@@ -22,8 +22,8 @@ ax.annotate(f'median {med:.2f}; quartiles {q1:.2f}–{q3:.2f} (grey band)', xy=(
             fontsize=8, va='center', arrowprops=dict(arrowstyle='-', color='#14141a', lw=0.8))
 ax.annotate(f'running example {EX}: {tex:.2f}', xy=(tex, top * 0.62), xytext=(0.78, top * 0.62),
             fontsize=8, va='center', color='#1240e0', arrowprops=dict(arrowstyle='-', color='#1240e0', lw=0.8))
-ax.set_xlabel('melting temperature $T_m$ (energy units, $k_B = 1$)'); ax.set_ylabel('proteins')
-ax.set_title(f'All {len(tm):,} proteins of the universe: where half the population is in the native fold', loc='left', fontsize=9)
+ax.set_xlabel('melting temperature $T_m$ (energy units, $k_B = 1$)'); ax.set_ylabel('folding proteins')
+ax.set_title(f'All {len(tm):,} folding proteins of the universe: where half the population is in the native fold', loc='left', fontsize=9)
 ax.set_xlim(0, bins[-1])
 fig.tight_layout(); fig.savefig(os.path.join(here, '..', 'docs', 'melting.png'), dpi=200)
 

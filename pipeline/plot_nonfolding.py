@@ -23,15 +23,15 @@ for s, *_ in EX:
 plt.rcParams.update({'font.size': 8.5, 'axes.spines.top': False, 'axes.spines.right': False})
 fig = plt.figure(figsize=(7.4, 5.8)); gs = fig.add_gridspec(2, 3, height_ratios=[1.2, 1], hspace=0.55, wspace=0.28)
 ax = fig.add_subplot(gs[0, :]); P = [r for r in R if r['gap'] >= 0.3]; Nf = [r for r in R if r['gap'] < 0.3]
-ax.scatter([r['emin'] for r in Nf], [r['neff'] for r in Nf], s=4, lw=0, alpha=0.45, color='#9aa0b0', label=f'no stable fold, gap < 0.3 ({len(Nf):,})')
-ax.scatter([r['emin'] for r in P], [r['neff'] for r in P], s=4, lw=0, alpha=0.45, color='#1D9E75', label=f'proteins ({len(P):,})')
+ax.scatter([r['emin'] for r in Nf], [r['neff'] for r in Nf], s=4, lw=0, alpha=0.45, color='#9aa0b0', label=f'non-folding proteins, gap < 0.3 ({len(Nf):,})')
+ax.scatter([r['emin'] for r in P], [r['neff'] for r in P], s=4, lw=0, alpha=0.45, color='#1D9E75', label=f'folding proteins ({len(P):,})')
 for s, lab, c, off in EX:
     r = next(r for r in R if r['seq'] == s); ax.scatter(r['emin'], r['neff'], s=60, facecolors='none', edgecolors=c, lw=1.6, zorder=3)
     ax.annotate(f'{s}, {lab}', xy=(r['emin'], r['neff']), xytext=off, textcoords='offset points', fontsize=7.5, color=c, ha='right',
                 arrowprops=dict(arrowstyle='-', color=c, lw=0.6))
 ax.set_yscale('log'); ax.set_ylim(0.8, 1500); ax.set_xlabel('ground-state energy $E_{min}$'); ax.set_ylabel('effective number of\nconformations at T = 0.3')
 ax.legend(fontsize=7.5, frameon=False, loc='upper left', markerscale=3)
-ax.set_title('All 4,096 sequences: depth of the ground state against how many conformations are populated', loc='left', fontsize=8.5)
+ax.set_title('All 4,096 proteins: depth of the ground state against how many conformations are populated', loc='left', fontsize=8.5)
 for k, (s, lab, c, _) in enumerate(EX):
     a = fig.add_subplot(gs[1, k]); confs = ens[s]; g = confs[0][0]; c0 = g.mean(0)
     if lab == 'two-state switch':

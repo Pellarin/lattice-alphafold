@@ -11,18 +11,18 @@
 <div class="fig"><svg viewBox="39 604 147 172" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
 <p>In the playground you can type any 12-letter sequence of A and B, all 4,096 of them, not only the proteins. The page tells you
 which group the sequence belongs to.</p>
-<p>The bar shows how the 4,096 sequences divide: 2,118 have no stable fold (gap below 0.3); 791 proteins have a known structure
+<p>The bar shows how the 4,096 proteins divide: 2,118 are non-folding (gap below 0.3); 791 folding proteins have a known structure
 (711 trained on, 80 held out); 593 are in the homology group and 594 in the unknown group, neither ever trained on. The example
 sequence is in the homology group: its structure was never used in training. A training sequence is easy for the network by construction; the homology and
 unknown groups are the honest check.</p>
-<p>Non-proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
+<p>Non-folding proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
 truth shows how a structure predictor behaves outside the space it was trained on.</p>
 <div class="maths"><h2>The mathematics</h2>
 <p>The playground accepts any \(s \in \{A,B\}^{12}\) and looks it up by its index \(m(s) = \sum_i [s_i = B]\,2^{i-1}\) in a table
 of all 4,096 sequences. Each entry holds the ground-state fold \(X^\ast(s)\), the energy, the gap \(\Delta(s)\), the size of the
 sequence's family and its group:</p>
 \[ g(s) = \begin{cases}
-   0 & \Delta(s) < 0.3 \quad\text{(no stable fold)}\\
+   0 & \Delta(s) < 0.3 \quad\text{(non-folding protein)}\\
    1,\,2 & s \in \mathcal{K}\ \ \text{(known: trained on, held out)}\\
    3 & s \text{ in the homology group}\\
    4 & s \text{ in the unknown group}
@@ -33,12 +33,12 @@ sequence's family and its group:</p>
 <p class="src"><b>Looking a sequence up</b> · <span class="mono">docs/index.html (playground)</span></p><pre class="code">seq = the 12 letters typed, A -&gt; 0, B -&gt; 1
 m = sum over i of seq[i] &lt;&lt; i
 entry = db.seqs[m]               # fold, gap, energy, family size n, MSA indices, group sp
-group = [&quot;no stable fold&quot;, &quot;known, trained on&quot;, &quot;known, held out&quot;,
+group = [&quot;non-folding&quot;, &quot;known, trained on&quot;, &quot;known, held out&quot;,
          &quot;homology group&quot;, &quot;unknown group&quot;][entry.sp]</pre>
 <p class="src"><b>Where the groups come from</b> · <span class="mono">pipeline/export_web.py</span></p><pre class="code">code = {train: 1, val: 2, homology: 3, unknown: 4}
 for m in 0 .. 4095:
     s = sequence with index m
-    db.seqs[m].sp = code[split(s)] if s is a protein else 0</pre>
+    db.seqs[m].sp = code[split(s)] if s is a folding protein else 0</pre>
 <p class="go">See it live: <a href="../index.html">Step 3 · Playground</a></p>
 <nav class="pn"><a href="losses.html">← Losses</a><a href="database-msa.html">Database MSA →</a></nav>
 </main></body></html>

@@ -12,29 +12,33 @@ R1, R2, R3 = (56, 208), (358, 160), (610, 160)
 BOXES = [
 ('sequence', 'Sequence', 'Universe', 45, *R1[:1], 130, R1[1], 'universe.html', 'Step 1 · The universe', '''
 <h2>Introduction: only proteins that fold have a structure to learn from</h2>
+<p>Every one of the 4,096 sequences of this universe is a protein. Some of them fold: at the temperature of the experiment they
+spend most of their time in one conformation. The others do not. This page calls them <b>folding</b> and <b>non-folding
+proteins</b>.</p>
 <p>A structure prediction network learns from experimentally determined structures, and an experiment (crystallography, cryo-EM,
-NMR) can determine a structure only if the protein spends most of its time in one well-defined conformation. Sequences that never
-settle into one conformation, like intrinsically disordered regions, give no single structure to deposit. So the database of known
-structures, the PDB of this universe, holds only a portion of the folded proteins, and nothing else.</p>
+NMR) can determine a structure only if the protein spends most of its time in one well-defined conformation. Non-folding proteins,
+like intrinsically disordered regions, never settle into one conformation and give no single structure to deposit. So the database
+of known structures, the PDB of this universe, holds only a portion of the folding proteins, and nothing else.</p>
 <p>Whether a protein is folded depends on the temperature of the experiment. At temperature T each of the 30,073 conformations is
 populated in proportion to its Boltzmann weight, and the native conformation holds more than half of the population only below the
-protein's melting temperature T<sub>m</sub> (box 3). In this universe a sequence is called a protein when its gap, the energy from its
+protein's melting temperature T<sub>m</sub> (box 3). In this universe a protein is called folding when its gap, the energy from its
 best to its second-best conformation, is at least 0.3. The gap does not mention a temperature, but it amounts to choosing one. If
 “folded” means T<sub>m</sub> above the temperature of the experiment, the temperature that best reproduces the gap rule is
-<b>T ≈ 0.3</b>: at T = 0.29 the two definitions agree for 85% of the 4,096 sequences, and at T = 0.31 exactly as many sequences are
-folded as there are proteins (1,978). A colder experiment would see more folded sequences, a warmer one fewer:</p>
+<b>T ≈ 0.3</b>: at T = 0.29 the two definitions agree for 85% of the 4,096 proteins, and at T = 0.31 exactly as many proteins are
+folded as the gap rule counts (1,978). A colder experiment would see more folded proteins, a warmer one fewer:</p>
 <table class="tbl"><tr><th>temperature of the experiment</th><th>0.2</th><th>0.3</th><th>0.46</th></tr>
-<tr><td>sequences folded (T<sub>m</sub> above T)</td><td>2,963</td><td>2,058</td><td>1,055</td></tr>
-<tr><td>of which proteins by the gap rule</td><td>1,965</td><td>1,698</td><td>1,001</td></tr>
-<tr><td>proteins by the gap rule that are unfolded</td><td>13</td><td>280</td><td>977</td></tr></table>
-<p>So 0.3 is, in effect, the experimental temperature of this universe. The 1,978 proteins are the sequences that fold there, and the
-“known structures” used for training are a random 40% of them: the PDB is populated only by folded proteins. The other 2,118 sequences
-(box 3 describes what they look like) never appear in it.</p>
-<p>This has a consequence for the network. It has only ever seen folded proteins, so it has no way to learn what disorder looks like.
-Given a sequence that does not fold, it still predicts a confident structure: the median pLDDT is 0.945 for sequences with no stable
-fold and 0.946 for proteins, and even the six most disordered sequences of the universe get a pLDDT of at least 0.92. Its pLDDT
-separates proteins from sequences that do not fold only weakly (AUC 0.62). For 74% of the sequences that do not fold it predicts
-their lowest-energy conformation, which they populate only part of the time. AlphaFold 2 is known to give low pLDDT to disordered
+<tr><td>proteins folded (T<sub>m</sub> above T)</td><td>2,963</td><td>2,058</td><td>1,055</td></tr>
+<tr><td>of which folding by the gap rule</td><td>1,965</td><td>1,698</td><td>1,001</td></tr>
+<tr><td>folding by the gap rule, but unfolded at T</td><td>13</td><td>280</td><td>977</td></tr></table>
+<p>So 0.3 is, in effect, the experimental temperature of this universe. The 1,978 folding proteins are those that fold there, and the
+“known structures” used for training are a random 40% of them: the PDB is populated only by folding proteins. The 2,118 non-folding
+proteins (box 3 describes what they look like) never appear in it. Because only folding proteins enter the dataset, the training and
+the evaluation, the other pages often say simply “protein” for a folding protein, and name the non-folding ones explicitly.</p>
+<p>This has a consequence for the network. It has only ever seen folding proteins, so it has no way to learn what disorder looks like.
+Given a non-folding protein, it still predicts a confident structure: the median pLDDT is 0.945 for non-folding proteins and 0.946
+for folding ones, and even the six most disordered proteins of the universe get a pLDDT of at least 0.92. Its pLDDT separates
+folding from non-folding proteins only weakly (AUC 0.62). For 74% of the non-folding proteins it predicts their lowest-energy
+conformation, which they populate only part of the time. AlphaFold 2 is known to give low pLDDT to disordered
 regions; this network, trained only on complete, well-folded structures, does not. The numbers in this section are computed by
 <span class="mono">pipeline/folding_temperature.py</span>.</p>
 <h2>The sequences</h2>
@@ -74,7 +78,7 @@ All of them are enumerated, and every sequence is scored in every conformation.<
 fold (blue) is the single lowest point at −7.30; the second-best conformation (orange) lies 0.94 above it. That difference is the
 <b>energy gap</b>.</p>
 <p>A sequence counts as a <b>protein</b> only if its gap is at least 0.3: its ground state must be clearly separated from the rest,
-as for a real protein with a well-defined native structure. Sequences with a smaller gap have no stable fold.</p>
+as for a real protein with a well-defined native structure. Proteins with a smaller gap are non-folding: they have no stable fold.</p>
 <h2>From the density of states to the melting temperature</h2>
 <p><img src="../exact_folding.png" alt="Density of states of BBAABABABBAA and the population of its native fold against temperature" style="width:100%;height:auto"></p>
 <p>Left: the full density of states of the example, all 30,073 conformations, on a log scale so that the few low-energy ones are
@@ -91,20 +95,20 @@ median of 0.46 and half of the proteins between 0.35 and 0.62; only 3% melt abov
 proteins, mostly those with a large gap to their second-best conformation. The running example, at 0.40, is a little below the
 median. The universe page shows the same histogram live for any dataset you generate, and lets you change the force field. Both
 figures are made by <span class="mono">pipeline/melting.js</span> and <span class="mono">pipeline/plot_melting.py</span>.</p>
-<h2>The sequences that do not fold</h2>
+<h2>The non-folding proteins</h2>
 <p><img src="../nonfolding.png" alt="All sequences by ground-state energy and number of populated conformations, with a disordered sequence, a two-state switch and a fold with a floppy end" style="width:100%;height:auto"></p>
-<p>2,118 of the 4,096 sequences have a gap below 0.3 and do not count as proteins. To see what they look like, the Boltzmann ensemble
+<p>2,118 of the 4,096 proteins have a gap below 0.3: they are non-folding. To see what they look like, the Boltzmann ensemble
 of every sequence is computed at T = 0.3, a temperature at which 86% of the proteins are mostly folded: how many conformations it
 effectively populates (the exponential of the ensemble's entropy), the population of its ground state, the mean RMSD of the
 ensemble to the ground state, and the RMSD of its second-lowest conformation to the ground state.</p>
-<table class="tbl"><tr><th>at T = 0.3, median</th><th>proteins</th><th>no stable fold</th></tr>
+<table class="tbl"><tr><th>at T = 0.3, median</th><th>folding proteins</th><th>non-folding proteins</th></tr>
 <tr><td>gap</td><td>0.58</td><td>0.13</td></tr>
 <tr><td>ground-state energy</td><td>−12.1</td><td>−10.7</td></tr>
 <tr><td>populated conformations</td><td>2.5</td><td>8.5</td></tr>
 <tr><td>mean RMSD of the ensemble to the ground state</td><td>0.20</td><td>0.64</td></tr></table>
 <p>The two groups overlap widely (top of the figure): the gap of 0.3 is a threshold on a continuum, not a natural boundary. Over all
 sequences, the ground-state energy and the logarithm of the number of populated conformations correlate at 0.70: the weaker the
-best structure, the more conformations compete with it. The sequences that do not fold are of three kinds:</p>
+best structure, the more conformations compete with it. The non-folding proteins are of three kinds:</p>
 <ul>
 <li><b>One fold with a floppy end (832).</b> The second-lowest conformation is almost the same structure (RMSD below 0.6), usually a
 chain end turned another way. BBAAABAABAAB has a very deep ground state (−19.0) but a gap of only 0.07; its three lowest
@@ -117,14 +121,14 @@ causes some prediction failures.</li>
 <li><b>Disordered (6).</b> More than 100 populated conformations, with a mean RMSD to the ground state above 1. ABBBABBBAABA has one
 of the weakest ground states of the universe (−5.6), populates about 450 conformations, the most populated holding only 5%, and
 melts at T<sub>m</sub> = 0.12: nothing holds it together, the lattice counterpart of an intrinsically disordered region. Disorder
-depends on temperature: at T = 0.46, the median melting temperature of the proteins, 337 sequences without a stable fold and 82
+depends on temperature: at T = 0.46, the median melting temperature of the folding proteins, 337 non-folding and 82 folding
 proteins meet the same definition.</li>
 </ul>
 <p>The other 856 lie in between, with a few different low-energy structures and no single dominant pair. The ensembles are computed by
 <span class="mono">pipeline/landscape.js</span> and the figure is drawn by <span class="mono">pipeline/plot_nonfolding.py</span>.</p>
 '''),
 ('dataset', 'Dataset', 'Universe', 522, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
-<p>Of the 4,096 sequences, <b>1,978 are proteins</b> (gap ≥ 0.3). They adopt <b>1,090 different folds</b>: most folds are reached by
+<p>Of the 4,096 proteins, <b>1,978 are folding</b> (gap ≥ 0.3). They adopt <b>1,090 different folds</b>: most folds are reached by
 only one or a few sequences, a handful by many (the most designable fold by 16). The four examples show folds with their sequence and
 energy gap; the ringed bead is residue 1.</p>
 <p>The proteins are split to mimic what we really know, using sequences only:</p>
@@ -164,7 +168,7 @@ confident) with shallow alignments.</p>
 <p>Left: the 18 rows of the example's alignment, the query first, then the 17 homologues sorted by margin. The <b>margin</b> is how
 far above its own ground state a sequence would be if it adopted the query's fold (0 means the query fold is its ground state). The
 <b>RMSD</b> compares the sequence's own ground state with the query's fold, after the best rotation (no reflection). The
-<b>stability</b> is its melting temperature, or “no stable fold” when its gap is below 0.3.</p>
+<b>stability</b> is its melting temperature, or “non-folding” when its gap is below 0.3.</p>
 <p>The alignment is not a list of sequences with the same structure. Only one homologue has the query's fold as its own ground state
 (margin 0, RMSD 0). The other 16 fold into something else, at a median RMSD of 0.93 from the query fold, but could adopt the query
 fold at a cost of less than 2 energy units: they are compatible with it, which is what evolution would keep. Six of the 17 have no
@@ -172,7 +176,7 @@ stable fold at all. The homologues differ from the query at a few positions each
 and 9 (9 of the 17), and rarely at positions 1, 10 and 11: which positions may change, and together, is what the network reads
 from the alignment.</p>
 <p>Right: every one of the 4,096 sequences of the universe, placed by the RMSD of its ground state to the query fold and by its
-melting temperature (for a sequence with no stable fold, the temperature at which its ground state falls below half the
+melting temperature (for a non-folding protein, the temperature at which its ground state falls below half the
 population, which is always low). The homologues (blue) sit closer to the query fold than the other proteins (median RMSD 0.93
 against 1.51), and they are a little less stable (median T<sub>m</sub> 0.34 against 0.46). Apart from the one homologue, no other
 sequence of the universe has the query's fold as its ground state. The other proteins form two clouds, around RMSD 0.9 and 1.8. The figure is made by <span class="mono">pipeline/plot_msa_categories.py</span>.</p>
@@ -307,11 +311,11 @@ training set almost perfectly (99% right), and the pLDDT head became overconfide
 ('your-sequence', 'Your sequence', 'Playground', 45, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
 <p>In the playground you can type any 12-letter sequence of A and B, all 4,096 of them, not only the proteins. The page tells you
 which group the sequence belongs to.</p>
-<p>The bar shows how the 4,096 sequences divide: 2,118 have no stable fold (gap below 0.3); 791 proteins have a known structure
+<p>The bar shows how the 4,096 proteins divide: 2,118 are non-folding (gap below 0.3); 791 folding proteins have a known structure
 (711 trained on, 80 held out); 593 are in the homology group and 594 in the unknown group, neither ever trained on. The example
 sequence is in the homology group: its structure was never used in training. A training sequence is easy for the network by construction; the homology and
 unknown groups are the honest check.</p>
-<p>Non-proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
+<p>Non-folding proteins are worth trying too: the network will still produce a structure and a confidence, and comparing them with the hidden
 truth shows how a structure predictor behaves outside the space it was trained on.</p>
 '''),
 ('database-msa', 'Database MSA', 'Playground', 200, R3[0], 135, R3[1], 'index.html', 'Step 3 · Playground', '''
@@ -368,7 +372,7 @@ which takes any protein's sequence as argument.</p>
 native lattice fold. For the example the RMSD is 0.04 lattice units and the fold is exact.</p>
 <p>This is the comparison a real structure predictor never gets to make at inference time. Here it lets you check how far to trust
 the confidence: a high pLDDT on a wrong fold, or a low PAE between two parts that are in fact misplaced, are failures you can find and
-study. The example is in the homology group, so its structure was never used in training; proteins of the unknown group and non-proteins are the more
+study. The example is in the homology group, so its structure was never used in training; proteins of the unknown group and non-folding proteins are the more
 interesting cases.</p>
 <h2>How often the prediction is right</h2>
 <p><img src="../split_summary.png" alt="Correctly folded proteins in each group" style="width:100%;height:auto"></p>
