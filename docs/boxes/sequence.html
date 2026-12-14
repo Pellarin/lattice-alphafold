@@ -9,6 +9,33 @@
 <h1>Sequence</h1>
 <p class="row">Box 1 of 12, row “Universe”</p>
 <div class="fig"><svg viewBox="39 50 142 220" role="img" aria-label="This box in the workflow diagram"><image href="../workflow.svg" x="0" y="0" width="680" height="818"/></svg></div>
+<h2>Introduction: only proteins that fold have a structure to learn from</h2>
+<p>A structure prediction network learns from experimentally determined structures, and an experiment (crystallography, cryo-EM,
+NMR) can determine a structure only if the protein spends most of its time in one well-defined conformation. Sequences that never
+settle into one conformation, like intrinsically disordered regions, give no single structure to deposit. So the database of known
+structures, the PDB of this universe, holds only a portion of the folded proteins, and nothing else.</p>
+<p>Whether a protein is folded depends on the temperature of the experiment. At temperature T each of the 30,073 conformations is
+populated in proportion to its Boltzmann weight, and the native conformation holds more than half of the population only below the
+protein's melting temperature T<sub>m</sub> (box 3). In this universe a sequence is called a protein when its gap, the energy from its
+best to its second-best conformation, is at least 0.3. The gap does not mention a temperature, but it amounts to choosing one. If
+“folded” means T<sub>m</sub> above the temperature of the experiment, the temperature that best reproduces the gap rule is
+<b>T ≈ 0.3</b>: at T = 0.29 the two definitions agree for 85% of the 4,096 sequences, and at T = 0.31 exactly as many sequences are
+folded as there are proteins (1,978). A colder experiment would see more folded sequences, a warmer one fewer:</p>
+<table class="tbl"><tr><th>temperature of the experiment</th><th>0.2</th><th>0.3</th><th>0.46</th></tr>
+<tr><td>sequences folded (T<sub>m</sub> above T)</td><td>2,963</td><td>2,058</td><td>1,055</td></tr>
+<tr><td>of which proteins by the gap rule</td><td>1,965</td><td>1,698</td><td>1,001</td></tr>
+<tr><td>proteins by the gap rule that are unfolded</td><td>13</td><td>280</td><td>977</td></tr></table>
+<p>So 0.3 is, in effect, the experimental temperature of this universe. The 1,978 proteins are the sequences that fold there, and the
+“known structures” used for training are a random 40% of them: the PDB is populated only by folded proteins. The other 2,118 sequences
+(box 3 describes what they look like) never appear in it.</p>
+<p>This has a consequence for the network. It has only ever seen folded proteins, so it has no way to learn what disorder looks like.
+Given a sequence that does not fold, it still predicts a confident structure: the median pLDDT is 0.945 for sequences with no stable
+fold and 0.946 for proteins, and even the six most disordered sequences of the universe get a pLDDT of at least 0.92. Its pLDDT
+separates proteins from sequences that do not fold only weakly (AUC 0.62). For 74% of the sequences that do not fold it predicts
+their lowest-energy conformation, which they populate only part of the time. AlphaFold 2 is known to give low pLDDT to disordered
+regions; this network, trained only on complete, well-folded structures, does not. The numbers in this section are computed by
+<span class="mono">pipeline/folding_temperature.py</span>.</p>
+<h2>The sequences</h2>
 <p>A protein in this universe is a chain of <b>12 residues</b>, each one of two letters, <b class="a">A</b> or <b class="b">B</b>.
 That makes 2<sup>12</sup> = <b>4,096 possible sequences</b>, few enough that every one of them can be folded exactly (next box).</p>
 <p>Two letters are enough for a rich folding problem because the physics is <em>context-dependent</em>: what a residue does depends not
