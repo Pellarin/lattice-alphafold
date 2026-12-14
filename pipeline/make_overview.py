@@ -11,37 +11,6 @@ svg = open(os.path.join(docs, 'workflow.svg')).read()
 R1, R2, R3 = (56, 208), (358, 160), (610, 160)
 BOXES = [
 ('sequence', 'Sequence', 'Universe', 45, *R1[:1], 130, R1[1], 'universe.html', 'Step 1 · The universe', '''
-<h2>Introduction: only proteins that fold have a structure to learn from</h2>
-<p>Every one of the 4,096 sequences of this universe is a protein. Some of them fold: at the temperature of the experiment they
-spend most of their time in one conformation. The others do not. This page calls them <b>folding</b> and <b>non-folding
-proteins</b>.</p>
-<p>A structure prediction network learns from experimentally determined structures, and an experiment (crystallography, cryo-EM,
-NMR) can determine a structure only if the protein spends most of its time in one well-defined conformation. Non-folding proteins,
-like intrinsically disordered regions, never settle into one conformation and give no single structure to deposit. So the database
-of known structures, the PDB of this universe, holds only a portion of the folding proteins, and nothing else.</p>
-<p>Whether a protein is folded depends on the temperature of the experiment. At temperature T each of the 30,073 conformations is
-populated in proportion to its Boltzmann weight, and the native conformation holds more than half of the population only below the
-protein's melting temperature T<sub>m</sub> (box 3). In this universe a protein is called folding when its gap, the energy from its
-best to its second-best conformation, is at least 0.3. The gap does not mention a temperature, but it amounts to choosing one. If
-“folded” means T<sub>m</sub> above the temperature of the experiment, the temperature that best reproduces the gap rule is
-<b>T ≈ 0.3</b>: at T = 0.29 the two definitions agree for 85% of the 4,096 proteins, and at T = 0.31 exactly as many proteins are
-folded as the gap rule counts (1,978). A colder experiment would see more folded proteins, a warmer one fewer:</p>
-<table class="tbl"><tr><th>temperature of the experiment</th><th>0.2</th><th>0.3</th><th>0.46</th></tr>
-<tr><td>proteins folded (T<sub>m</sub> above T)</td><td>2,963</td><td>2,058</td><td>1,055</td></tr>
-<tr><td>of which folding by the gap rule</td><td>1,965</td><td>1,698</td><td>1,001</td></tr>
-<tr><td>folding by the gap rule, but unfolded at T</td><td>13</td><td>280</td><td>977</td></tr></table>
-<p>So 0.3 is, in effect, the experimental temperature of this universe. The 1,978 folding proteins are those that fold there, and the
-“known structures” used for training are a random 40% of them: the PDB is populated only by folding proteins. The 2,118 non-folding
-proteins (box 3 describes what they look like) never appear in it. Because only folding proteins enter the dataset, the training and
-the evaluation, the other pages often say simply “protein” for a folding protein, and name the non-folding ones explicitly.</p>
-<p>This has a consequence for the network. It has only ever seen folding proteins, so it has no way to learn what disorder looks like.
-Given a non-folding protein, it still predicts a confident structure: the median pLDDT is 0.945 for non-folding proteins and 0.946
-for folding ones, and even the six most disordered proteins of the universe get a pLDDT of at least 0.92. Its pLDDT separates
-folding from non-folding proteins only weakly (AUC 0.62). For 74% of the non-folding proteins it predicts their lowest-energy
-conformation, which they populate only part of the time. AlphaFold 2 is known to give low pLDDT to disordered
-regions; this network, trained only on complete, well-folded structures, does not. The numbers in this section are computed by
-<span class="mono">pipeline/folding_temperature.py</span>.</p>
-<h2>The sequences</h2>
 <p>A protein in this universe is a chain of <b>12 residues</b>, each one of two letters, <b class="a">A</b> or <b class="b">B</b>.
 That makes 2<sup>12</sup> = <b>4,096 possible sequences</b>, few enough that every one of them can be folded exactly (next box).</p>
 <p>Two letters are enough for a rich folding problem because the physics is <em>context-dependent</em>: what a residue does depends not
@@ -128,6 +97,37 @@ proteins meet the same definition.</li>
 <span class="mono">pipeline/landscape.js</span> and the figure is drawn by <span class="mono">pipeline/plot_nonfolding.py</span>.</p>
 '''),
 ('dataset', 'Dataset', 'Universe', 522, R1[0], 123, R1[1], 'universe.html', 'Step 1 · The universe', '''
+<h2>Only folding proteins have a structure to learn from</h2>
+<p>Every one of the 4,096 sequences of this universe is a protein. Some of them fold: at the temperature of the experiment they
+spend most of their time in one conformation. The others do not. This page calls them <b>folding</b> and <b>non-folding
+proteins</b>.</p>
+<p>A structure prediction network learns from experimentally determined structures, and an experiment (crystallography, cryo-EM,
+NMR) can determine a structure only if the protein spends most of its time in one well-defined conformation. Non-folding proteins,
+like intrinsically disordered regions, never settle into one conformation and give no single structure to deposit. So the database
+of known structures, the PDB of this universe, holds only a portion of the folding proteins, and nothing else.</p>
+<p>Whether a protein is folded depends on the temperature of the experiment. At temperature T each of the 30,073 conformations is
+populated in proportion to its Boltzmann weight, and the native conformation holds more than half of the population only below the
+protein's melting temperature T<sub>m</sub> (box 3). In this universe a protein is called folding when its gap, the energy from its
+best to its second-best conformation, is at least 0.3. The gap does not mention a temperature, but it amounts to choosing one. If
+“folded” means T<sub>m</sub> above the temperature of the experiment, the temperature that best reproduces the gap rule is
+<b>T ≈ 0.3</b>: at T = 0.29 the two definitions agree for 85% of the 4,096 proteins, and at T = 0.31 exactly as many proteins are
+folded as the gap rule counts (1,978). A colder experiment would see more folded proteins, a warmer one fewer:</p>
+<table class="tbl"><tr><th>temperature of the experiment</th><th>0.2</th><th>0.3</th><th>0.46</th></tr>
+<tr><td>proteins folded (T<sub>m</sub> above T)</td><td>2,963</td><td>2,058</td><td>1,055</td></tr>
+<tr><td>of which folding by the gap rule</td><td>1,965</td><td>1,698</td><td>1,001</td></tr>
+<tr><td>folding by the gap rule, but unfolded at T</td><td>13</td><td>280</td><td>977</td></tr></table>
+<p>So 0.3 is, in effect, the experimental temperature of this universe. The 1,978 folding proteins are those that fold there, and the
+“known structures” used for training are a random 40% of them: the PDB is populated only by folding proteins. The 2,118 non-folding
+proteins (box 3 describes what they look like) never appear in it. Because only folding proteins enter the dataset, the training and
+the evaluation, the other pages often say simply “protein” for a folding protein, and name the non-folding ones explicitly.</p>
+<p>This has a consequence for the network. It has only ever seen folding proteins, so it has no way to learn what disorder looks like.
+Given a non-folding protein, it still predicts a confident structure: the median pLDDT is 0.945 for non-folding proteins and 0.946
+for folding ones, and even the six most disordered proteins of the universe get a pLDDT of at least 0.92. Its pLDDT separates
+folding from non-folding proteins only weakly (AUC 0.62). For 74% of the non-folding proteins it predicts their lowest-energy
+conformation, which they populate only part of the time. AlphaFold 2 is known to give low pLDDT to disordered
+regions; this network, trained only on complete, well-folded structures, does not. The numbers in this section are computed by
+<span class="mono">pipeline/folding_temperature.py</span>.</p>
+<h2>The dataset</h2>
 <p>Of the 4,096 proteins, <b>1,978 are folding</b> (gap ≥ 0.3). They adopt <b>1,090 different folds</b>: most folds are reached by
 only one or a few sequences, a handful by many (the most designable fold by 16). The four examples show folds with their sequence and
 energy gap; the ringed bead is residue 1.</p>

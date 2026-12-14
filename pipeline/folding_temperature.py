@@ -1,4 +1,4 @@
-# Numbers for the introduction of the Sequence page: which experimental temperature the gap rule (gap >= 0.3) amounts to, and how
+# Numbers for the Dataset page (only folding proteins have a structure): which experimental temperature the gap rule (gap >= 0.3) amounts to, and how
 # confident the trained network is on sequences that do not fold. Needs work/all_sequences.json (melting.js),
 # work/landscape_T0.3.json (landscape.js at T = 0.3), docs/db.json and work/model_msa.pt.
 import json, os, numpy as np, torch, af_model as A
