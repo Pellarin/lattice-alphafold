@@ -449,6 +449,47 @@ aligned errors that pTM and PAE measure look small.</p>
 <p>Three ways to go further: let the Bayesian superposition also try a reflection and compare the two by evidence, which would detect
 partial mirrors directly; add a chirality head trained on the turn directions (tried in the first universe: it cut mirror errors
 but cost accuracy); and flag a low pLDDT together with a high pTM as a possible mirror image.</p>
+
+<h2>What if the database itself is wrong?</h2>
+<p>Everything above assumes the known structures are right. A real structure database is not: entries can be misassigned, badly
+solved or simply wrong. Here that can be tested exactly. A fraction of the known proteins keeps its sequence but has its structure
+replaced by a conformation drawn at random from the 30,073, fixed for the whole training, and a network is trained from scratch on
+the corrupted database. Everything is still scored against the true structures.</p>
+<p><img src="../label_noise.png" alt="Accuracy, memorisation and confidence against the share of wrong training structures" style="width:100%;height:auto"></p>
+<table class="tbl"><tr><th>wrong structures</th><th>training, right label</th><th>training, wrong label</th><th>validation</th><th>homology</th><th>unknown</th><th>memorised</th></tr>
+<tr><td>0%</td><td>0.994</td><td>–</td><td>0.825</td><td>0.906</td><td>0.835</td><td>–</td></tr>
+<tr><td>10%</td><td>0.992</td><td>0.286</td><td>0.750</td><td>0.845</td><td>0.715</td><td>0.000</td></tr>
+<tr><td>25%</td><td>0.946</td><td>0.273</td><td>0.613</td><td>0.661</td><td>0.507</td><td>0.000</td></tr>
+<tr><td>50%</td><td>0.555</td><td>0.011</td><td>0.050</td><td>0.089</td><td>0.059</td><td>0.003</td></tr>
+<tr><td>75%</td><td>0.511</td><td>0.000</td><td>0.000</td><td>0.008</td><td>0.000</td><td>0.279</td></tr>
+<tr><td>90%</td><td>0.472</td><td>0.000</td><td>0.013</td><td>0.002</td><td>0.000</td><td>0.365</td></tr></table>
+<p>“Memorised” is how often a corrupted protein is predicted as the random structure it was given, rather than as its true fold.</p>
+<ul>
+<li><b>Below half, the noise is ignored.</b> At 10% and 25% wrong structures, not one corrupted protein is predicted as the
+structure it was taught. Instead 28% of them come out in their <i>true</i> fold, which the network never saw for them: the clean
+majority teaches a rule that overrides the individual bad entry. Wrong entries act as friction, not as misinformation.</li>
+<li><b>The collapse is sudden, between 25% and 50%.</b> The unknown group falls 0.84 → 0.72 → 0.51 and then to 0.06. Fold-balanced
+sampling makes it worse: a random conformation is almost always a fold of its own, and balancing gives rare folds more weight, so at
+50% nominal noise the corrupted proteins take 55% of the training steps.</li>
+<li><b>Past half, the network starts memorising.</b> At 75% and 90%, 28% and 36% of the corrupted proteins are predicted as their
+random structure. With 218,743 parameters and 711 training proteins there is capacity to store individual entries once no general
+rule can be found.</li>
+</ul>
+<h3>Confidence does not notice</h3>
+<p><img src="../ptm_noise.png" alt="pTM under label noise, and why confidence recovers when the network memorises" style="width:100%;height:auto"></p>
+<p>pLDDT falls from 0.94 to 0.77 at 50% noise and then climbs back to 0.85 at 90%, higher than at 25% where the predictions were far
+better; pTM does the same, 0.955 → 0.648 → 0.741. The reason is in the third panel: on the corrupted training proteins at 75% noise
+the predictions match <i>the labels they were given</i> with lDDT 0.865, and pLDDT claims 0.857 — the confidence head is calibrated
+almost perfectly for the task it was set. Against the true structures the same predictions score 0.612. Confidence measures
+agreement with training, and a corrupted database still gets agreement.</p>
+<p>That belief carries over to proteins never used in training, because pLDDT and pTM are read off the sequence and its alignment.
+At 90% noise the unknown group still gets 582 distinct conformations for 594 proteins, each a different, internally consistent,
+confidently stated, wrong structure; the gap between claimed pLDDT and true lDDT goes from −0.04 to +0.25. pTM is flatter still: all
+five groups agree to within 0.02 at every noise level, so it reports the state of the network rather than the quality of one
+prediction.</p>
+<p>Two practical readings. Nothing inside the model can tell you the database is corrupted — only held-out data you trust can, and
+here the validation set carried the same noise, so the checkpoint choice failed silently. And a database can be quite wrong, up to a
+quarter of it, before the predictions on everything else are seriously hurt.</p>
 '''),
 ]
 
